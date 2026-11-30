@@ -52,7 +52,7 @@ REPORT_PATH = ("isSnapshot", 1, ["folders", "findExisting", "alreadyMade"])
 EXISTS_PATH = ("alreadyMade", 0, ["existingLink"])
 MAKE_PATH = ("alreadyMade", 1, [
     "saveSnapshot", "snapshotSaved", "copyChartSheet", "writeChart", "writeChart6", "writeChart7",
-    "writeChart2", "writeChart3", "writeChart9", "writeChart10", "copyDeck", "fillText", "chartRequests", "fillCharts", "readDeck", "leftovers",
+    "writeChart2", "writeChart3", "writeChart9", "writeChart10", "readCharts", "copyDeck", "fillText", "chartRequests", "fillCharts", "readDeck", "leftovers",
 ])
 BRANCHES = {
     "isSnapshot": 'setup.data.mode === "snapshot"',

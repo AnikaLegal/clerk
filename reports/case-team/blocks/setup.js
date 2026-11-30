@@ -2,16 +2,13 @@
 // environment it's in, and where files come from and go.
 
 // IDs from the Drive and Sheets URLs (see the README).
-const TEMPLATE_DECK_ID = "1x1Z7Zzm7uz6qkNB_9b-AvIEPg7Rv2ad3Qu-LTJHM3g4";
-const TEMPLATE_CHART_SHEET_ID = "12Sbhp5_NR3EGKN2HCKrAtwGDYGOc0ZahWONhTOO7UUw";
+const TEMPLATE_DECK_ID = "1-cKb_i970IoZZgOBEhthWp86yN0rr9lDSOMHD-pbfeA";
+const TEMPLATE_CHART_SHEET_ID = "1Ikt41e0vu6dWrgYwyBNc4ycIEzqBJryKq4U2J4yMd5Y";
 const SHARED_DRIVE_ID = "0ALSw4lHqZw42Uk9PVA";
 const TEST_FOLDER_ID = "159_Q-NQdHAcDNyWaWzt5xN0jpr4aYVyB";
 // "Case Team report settings" in Templates: each year's target.
 const SETTINGS_SHEET_ID = "1dOJTx_IWVnpHwSQjQXf-IO55oZ0E398bv0qB6nuirdo";
 
-// The chart IDs inside the chart template, one per chart placeholder.
-// Copies of the spreadsheet are expected to keep the same IDs.
-const CHART_IDS = { chart_s5: 314671364, chart_s6: 1304035995, chart_s7: 168968951 };
 
 // The environment comes from the database user that actually ran the
 // queries, so a production run can never quietly save to Test.
@@ -77,7 +74,6 @@ return {
   templateChartSheetId: TEMPLATE_CHART_SHEET_ID,
   settingsSheetId: SETTINGS_SHEET_ID,
   sharedDriveId: SHARED_DRIVE_ID,
-  chartIds: CHART_IDS,
   fyFolderName,
   // July is month 1.
   fyMonth: ((monthNumber + 5) % 12) + 1,

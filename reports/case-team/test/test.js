@@ -157,4 +157,15 @@ assert.deepEqual(left.names, ["s8_total_typo", "chart_s2"]);
 assert.equal(left.warnings.length, 2);
 assert.deepEqual(quiet(() => leftoversBlock({ data: { slides: [] } }, { data: { warnings: [] } })).names, []);
 
+// chartRequests: one request per slideN tab with a chart, found by name.
+const chartRequestsBlock = block("chartRequests", "readCharts", "copyChartSheet");
+const sheets = (...tabs) => ({ data: { sheets: tabs.map(([title, ids]) => ({ properties: { title }, charts: ids.map((chartId) => ({ chartId })) })) } });
+const reqs = quiet(() => chartRequestsBlock(sheets(["slide5", [11]], ["slide10", [22]], ["notes", [33]], ["slide6", []]), { data: { id: "copy" } })).requests;
+assert.deepEqual(reqs.map((r) => [r.replaceAllShapesWithSheetsChart.containsText.text, r.replaceAllShapesWithSheetsChart.chartId]), [
+  ["{" + "{chart_s5}" + "}", 11],
+  ["{" + "{chart_s10}" + "}", 22],
+]);
+assert.equal(reqs[0].replaceAllShapesWithSheetsChart.spreadsheetId, "copy");
+assert.throws(() => quiet(() => chartRequestsBlock(sheets(["slide5", [1, 2]]), { data: { id: "copy" } })), /slide5 tab has 2 charts/);
+
 console.log("ok");

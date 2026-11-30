@@ -88,6 +88,7 @@ These blocks have no code file. Drive calls pass `supportsAllDrives=true`.
 | `findExisting` | Reports Drive | `GET /files`, the month's deck by name in the deck folder |
 | `copyChartSheet` | Reports Drive | `POST /files/{id}/copy` of the chart template into `Chart data` |
 | `writeChart`, `writeChart2`, `writeChart3`, `writeChart6`, `writeChart7`, `writeChart9`, `writeChart10` | Reports Sheets | Update the copy's tab of the same slide from `figures.data.charts`, with A1 ranges that name the tab (`slide2!A1:F14`, `slide3!A1:E14`, `slide9!A1:G13`, `slide10!A1:G13`) |
+| `readCharts` | Sheets API | `GET spreadsheets/{{ copyChartSheet.data.id }}?fields=sheets(properties.title,charts.chartId)`, for `chartRequests` to find each tab's chart. Retool's Google Sheets integration may not return charts; if not, use a REST resource on `https://sheets.googleapis.com/v4` with the same service account |
 | `copyDeck` | Reports Drive | `POST /files/{id}/copy` of the deck template into the year's folder |
 | `fillText`, `fillCharts` | Reports Slides | `POST /presentations/{id}:batchUpdate` |
 | `readDeck` | Reports Slides | `GET /presentations/{id}` of the filled copy, for `leftovers` |
@@ -129,11 +130,10 @@ re-running an old month uses the target it had. Without a row for the year,
 the report uses last year's target and warns; anything but a whole number
 stops the run.
 
-`blocks/setup.js` holds the templates' and settings sheet's IDs and the
-templates' chart IDs. A copied
-spreadsheet keeps its chart IDs, so a template's chart IDs work for every
-copy; after replacing a template, update them.
-
+`blocks/setup.js` holds the templates' and settings sheet's IDs. Each tab of
+the chart template named `slideN` holds one chart, which replaces the
+`chart_sN` placeholder box on the deck; the run finds the charts by tab, so
+a template can be replaced or a chart redrawn without changing code. 
 ## Templates
 
 ```bash
