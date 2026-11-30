@@ -1,30 +1,26 @@
 """Build the report's Slides template from a copy of the live deck.
 
-Keeps slides 4 to 7, swaps each figure for a placeholder such as
-{{s5_total_received}} and each chart for a box holding {{chart_s5}}.
+Swaps each figure for a placeholder such as {{s5_total_received}}, each
+chart for a box holding {{chart_s5}}, and slide 1's commentary for a
+highlighted prompt that the reviewer replaces.
 Upload the result to the shared drive's Templates folder as a Google Slides
 file.
 
 Usage: build_deck.py <live deck.pptx> <out.pptx>
 """
+import copy
 import sys
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 src, out = sys.argv[1], sys.argv[2]
 prs = Presentation(src)
 
-# Keep slides 4 to 7 (indexes 3 to 6).
-KEEP = {3, 4, 5, 6}
-sld_ids = prs.slides._sldIdLst
-for i, sld_id in reversed(list(enumerate(list(sld_ids)))):
-    if i not in KEEP:
-        prs.part.drop_rel(sld_id.rId)
-        sld_ids.remove(sld_id)
-s4, s5, s6, s7 = prs.slides
+s1, s2, s3, s4, s5, s6, s7, s8, s9, s10 = prs.slides
 
 
 def set_text(paragraph, text):
@@ -76,6 +72,31 @@ def chart_box(slide, name, left, top, width, height):
     run = box.text_frame.paragraphs[0].runs[0]
     run.font.size = Pt(14)
     run.font.color.rgb = RGBColor(0x5F, 0x5E, 0x5A)
+
+
+def drop_paragraphs(text_shape, indexes):
+    paragraphs = text_shape.text_frame.paragraphs
+    for i in sorted(indexes, reverse=True):
+        paragraphs[i]._p.getparent().remove(paragraphs[i]._p)
+
+
+def add_paragraph_after(paragraph, text):
+    """A copy of the paragraph, formatting included, holding text, placed after it."""
+    p = copy.deepcopy(paragraph._p)
+    paragraph._p.addnext(p)
+    new = next(q for q in paragraph._parent.paragraphs if q._p is p)
+    set_text(new, text)
+    return new
+
+
+def highlight(paragraph, rgb="FFFF00"):
+    """Highlight the paragraph's runs, so text left for a person stands out."""
+    for run in paragraph.runs:
+        rpr = run._r.get_or_add_rPr()
+        mark = rpr.makeelement(qn("a:highlight"), {})
+        colour = mark.makeelement(qn("a:srgbClr"), {"val": rgb})
+        mark.append(colour)
+        rpr.append(mark)
 
 
 def swap_picture_for_box(slide, picture_id, name):
@@ -165,5 +186,73 @@ shape(s7, 185).top = Emu(821700)
 pic7 = shape(s7, 184)
 pic7._element.getparent().remove(pic7._element)
 chart_box(s7, "chart_s7", Emu(366600), Inches(2.4), Inches(4.6), Inches(2.85))
+
+# Slide 1: the month, the reviewer's commentary, then the year so far.
+# Paragraphs: month, blank, two commentary bullets with blanks after,
+# renters and services, blank, on track.
+t1 = shape(s1, 122)
+paragraphs = t1.text_frame.paragraphs
+set_text(paragraphs[0], ph("report_month"))
+set_text(paragraphs[2], "[Add this month's commentary: anything that affected the team, such as capacity changes or internship cohorts starting or ending.]")
+highlight(paragraphs[2])
+set_text(paragraphs[6], "This financial year, we have assisted %s renters." % ph("s8_total_helped_fy"))
+set_text(paragraphs[8], "We are on track to assist over %s renters this financial year." % ph("s10_on_track"))
+drop_paragraphs(t1, [4, 5])
+
+# Slide 2: the year so far, then the numbers trend chart.
+replace_paragraphs(shape(s2, 130), {
+    "In this financial year": "To date, this financial year, we have assisted %s renters with %s legal problems, and provided them with %s legal services (%s if you do not count simple and facilitated referrals)." % (
+        ph("s8_total_helped_fy"), ph("s8_legal_problems_fy"), ph("s9_total_total"), ph("s9_excluding_referrals_total")),
+})
+swap_picture_for_box(s2, 131, "chart_s2")
+
+# Slide 3: the percentages trend chart.
+swap_picture_for_box(s3, 139, "chart_s3")
+
+# Slide 8: case progress. Both topic tables list Repairs, then other types;
+# only the shown types stay. The This FY table lines up with Renters Helped.
+t8p = shape(s8, 195).table  # header, Repairs, Bonds, Arrears, Health, Eviction_Retaliatory, Rent, Other, Total
+drop_rows(t8p, [3, 4, 6, 7])
+t8h = shape(s8, 194).table  # header, Repairs, Eviction, Bonds, Health, Eviction_Retaliatory, Rent, Other, Total
+drop_rows(t8h, [2, 4, 6, 7])
+t8fy = shape(s8, 197).table  # header, then the same rows as Renters Helped
+drop_rows(t8fy, [2, 4, 6, 7])
+for r, (key, label) in enumerate(TOPICS + [("total", "Total")], start=1):
+    set_cell(t8p, r, 0, label)
+    set_cell(t8p, r, 1, ph("s8_%s_progressed" % key))
+    set_cell(t8h, r, 0, label)
+    set_cell(t8h, r, 1, ph("s8_%s_helped" % key))
+    set_cell(t8fy, r, 0, ph("s8_%s_helped_fy" % key))
+replace_paragraphs(shape(s8, 196), {
+    "This month, we have": "This month, %s cases progressed (closed or moved to another stage), %s." % (ph("s8_total_progressed"), ph("s8_progressed_change")),
+    "We are currently at": "We are currently at a %s%% progression rate (%s progressed out of %s cases open during the month)." % (
+        ph("s8_progression_pct"), ph("s8_total_progressed"), ph("s8_open_cases")),
+    "To date in this": "To date in this financial year, we have assisted %s renters." % ph("s8_total_helped_fy"),
+})
+
+# Slide 9: CLCA services by quarter, and the monthly chart.
+t9 = shape(s9, 207).table
+for r, key in enumerate(["discrete", "ongoing", "total", "excluding_referrals"], start=1):
+    for c, q in enumerate(["q1", "q2", "q3", "q4", "total"], start=1):
+        set_cell(t9, r, c, ph("s9_%s_%s" % (key, q)))
+set_cell(shape(s9, 208).table, 0, 1, ph("s9_ongoing_still_open"))
+replace_paragraphs(shape(s9, 209), {
+    "In this financial year": "In this financial year we have assisted %s renters, with %s legal problems, and provided them with %s legal services (%s if you do not count simple and facilitated referrals)." % (
+        ph("s8_total_helped_fy"), ph("s8_legal_problems_fy"), ph("s9_total_total"), ph("s9_excluding_referrals_total")),
+    "Ongoing legal services": "Ongoing legal services are only counted at the date they are closed. We have a further %s ongoing legal services that remain open." % ph("s9_ongoing_still_open"),
+})
+swap_picture_for_box(s9, 210, "chart_s9")
+
+# Slide 10: the forecast. One paragraph per line of the chart, named rather
+# than described by colour, since the chart's colours come from Sheets.
+set_text(shape(s10, 216).text_frame.paragraphs[0], "Forecasting renters helped for %s" % ph("s10_fy_label"))
+t10 = shape(s10, 219)
+paragraphs = t10.text_frame.paragraphs
+set_text(paragraphs[1], "%s %s" % (ph("s10_target_basis"), ph("s10_target_position")))
+set_text(paragraphs[2], "Projected adds last year's average of %s new renters a month, reaching %s by June." % (ph("s10_projected_rate"), ph("s10_projected")))
+set_text(paragraphs[3], "Ambitious adds last year's best month, %s, each month, reaching %s." % (ph("s10_ambitious_rate"), ph("s10_ambitious")))
+last = add_paragraph_after(paragraphs[3], "Conservative adds last year's lowest month, %s, each month, reaching %s." % (ph("s10_conservative_rate"), ph("s10_conservative")))
+add_paragraph_after(last, "Average progression continues this year's pace of %s a month, reaching %s." % (ph("s10_average_progression_rate"), ph("s10_average_progression")))
+swap_picture_for_box(s10, 220, "chart_s10")
 
 prs.save(out)

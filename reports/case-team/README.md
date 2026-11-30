@@ -25,6 +25,8 @@ and kept. Change a file here first, then copy it into Retool.
    forced.
 5. `saveSnapshot` saves the month's row, then the run copies the chart
    spreadsheet and deck templates, fills them, and swaps in the charts.
+6. `readDeck` reads the filled deck back and `leftovers` lists any
+   placeholder still in it, alongside `figures`' warnings.
 
 Inputs, as JSON on the start trigger:
 
@@ -85,9 +87,10 @@ These blocks have no code file. Drive calls pass `supportsAllDrives=true`.
 | `readSettings` | Reports Sheets | Read `{{ setup.data.settingsSheetId }}`, range `targets!A:B`, first row as headers |
 | `findExisting` | Reports Drive | `GET /files`, the month's deck by name in the deck folder |
 | `copyChartSheet` | Reports Drive | `POST /files/{id}/copy` of the chart template into `Chart data` |
-| `writeChart`, `writeChart6`, `writeChart7` | Reports Sheets | Update the copy's `slide5`, `slide6` and `slide7` tabs, with A1 ranges that name the tab |
+| `writeChart`, `writeChart2`, `writeChart3`, `writeChart6`, `writeChart7`, `writeChart9`, `writeChart10` | Reports Sheets | Update the copy's tab of the same slide from `figures.data.charts`, with A1 ranges that name the tab (`slide2!A1:F14`, `slide3!A1:E14`, `slide9!A1:G13`, `slide10!A1:G13`) |
 | `copyDeck` | Reports Drive | `POST /files/{id}/copy` of the deck template into the year's folder |
 | `fillText`, `fillCharts` | Reports Slides | `POST /presentations/{id}:batchUpdate` |
+| `readDeck` | Reports Slides | `GET /presentations/{id}` of the filled copy, for `leftovers` |
 | `findFolder`, `createFolder` | Reports Drive | Workflow functions taking `name` and `parentId`, used by `folders` |
 
 Retool quirks that shape the code:

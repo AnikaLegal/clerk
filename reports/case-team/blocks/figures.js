@@ -162,6 +162,8 @@ values.s6_open_change =
 const s6Load = values.s4_total_capacity
   ? Math.round((100 * s6Total) / values.s4_total_capacity) - 100
   : 0;
+// Open cases as a % of capacity, for slide 3's trend: 100 is at capacity.
+values.s6_capacity_pct = values.s4_total_capacity ? Math.round((100 * s6Total) / values.s4_total_capacity) : 0;
 values.s6_capacity_position =
   s6Load === 0 ? "at capacity" : `${Math.abs(s6Load)}% ${s6Load > 0 ? "over" : "under"} capacity`;
 charts.slide6 = [
@@ -283,6 +285,29 @@ values.s9_ongoing_total = s9Totals.ongoing;
 values.s9_total_total = s9Totals.all;
 values.s9_excluding_referrals_total = s9Totals.excluding_referrals;
 values.s9_ongoing_still_open = s9Cell("STILL_OPEN", 0, "services");
+// Slide 9's chart: services excluding referrals each month this year, by
+// type, with Clerk's display names; months still to come are blank.
+const SERVICE_TYPES = [
+  ["LEGAL_ADVICE", "Legal advice"],
+  ["LEGAL_TASK", "Legal task"],
+  ["GENERAL_INFORMATION", "Information"],
+  ["LEGAL_SUPPORT", "Legal support"],
+  ["REPRESENTATION_COURT_TRIBUNAL", "Court or tribunal representation"],
+  ["REPRESENTATION_OTHER", "Other representation"],
+];
+const s9Monthly = toRows(slide9Monthly.data);
+const s9FyMonth = ((date.getUTCMonth() + 6) % 12) + 1;
+charts.slide9 = [
+  ["Month", ...SERVICE_TYPES.map(([, label]) => label)],
+  ...["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((label, i) => [
+    label,
+    ...SERVICE_TYPES.map(([type]) =>
+      i + 1 > s9FyMonth
+        ? ""
+        : n((s9Monthly.find((r) => n(r.fy_month) === i + 1 && r.type === type) || {}).services),
+    ),
+  ]),
+];
 
 // Slide 10: forecast of renters helped by the end of the financial year.
 // Past months come from their saved figures where there are any, so the
@@ -395,6 +420,42 @@ charts.slide10 = [
     lines.average_progression[i] ?? "",
   ]),
 ];
+
+// Slides 2 and 3: the last 13 months' figures, from each month's saved
+// figures; a month with none is left blank.
+const TREND_MONTHS = 13;
+const trendMonths = [...Array(TREND_MONTHS).keys()].reverse().map((back) => {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - back, 1));
+  const key = d.toISOString().slice(0, 7);
+  return {
+    label: `${MONTHS[(d.getUTCMonth() + 6) % 12]} ${d.getUTCFullYear()}`,
+    figures: back === 0 ? values : history[key] || {},
+  };
+});
+const trend = (columns) => [
+  ["Month", ...columns.map(([label]) => label)],
+  ...trendMonths.map(({ label, figures }) => [
+    label,
+    ...columns.map(([, key]) => (typeof figures[key] === "number" ? figures[key] : "")),
+  ]),
+];
+charts.slide2 = trend([
+  ["Case capacity", "s4_total_capacity"],
+  ["Awaiting assignment", "s5_total_awaiting"],
+  ["Closed", "s7_total_closed"],
+  ["Progressed", "s8_total_progressed"],
+  ["Renters helped this FY", "s8_total_helped_fy"],
+]);
+charts.slide3 = trend([
+  ["% of capacity used", "s6_capacity_pct"],
+  ["% progressed", "s8_progression_pct"],
+  ["% closed with legal services", "s7_legal_services_pct"],
+  ["% eligible", "s5_eligible_pct"],
+]);
+const missingMonths = trendMonths.filter(({ figures }) => !Object.keys(figures).length).map(({ label }) => label);
+if (missingMonths.length) {
+  warnings.push(`No saved figures for ${missingMonths.join(", ")}, so the trend charts leave them blank; run snapshot mode for those months.`);
+}
 for (const warning of warnings) console.log(`Warning: ${warning}`);
 
 // One replaceAllText request per placeholder: the name in double braces.

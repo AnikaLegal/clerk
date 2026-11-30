@@ -15,7 +15,7 @@ const fixture = (query, month) => {
 };
 
 const setupBlock = block("setup", "whoami", "startTrigger");
-const figuresBlock = block("figures", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide6", "slide7", "slide8", "slide9", "renters");
+const figuresBlock = block("figures", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters");
 const whoami = { data: [{ current_user: "clerk_staging_reader" }] };
 
 const run = (month, previousFigures, history = [], settings = []) => {
@@ -23,11 +23,11 @@ const run = (month, previousFigures, history = [], settings = []) => {
   const readPrevious = { data: previousFigures ? [{ figures: previousFigures }] : [] };
   const readHistory = { data: history };
   const readSettings = { data: settings };
-  const [s4, s5, s6, s7, s8, s9, renters] = [4, 5, 6, 7, 8, 9, "renters"].map((n) => ({ data: fixture(n, setup.data.month) }));
+  const [s4, s5, s6, s7, s8, s9, s9Monthly, renters] = [4, 5, 6, 7, 8, 9, "slide9Monthly", "renters"].map((n) => ({ data: fixture(n, setup.data.month) }));
   const log = console.log;
   console.log = () => {};
   try {
-    return figuresBlock(setup, readPrevious, readHistory, readSettings, s4, s5, s6, s7, s8, s9, renters);
+    return figuresBlock(setup, readPrevious, readHistory, readSettings, s4, s5, s6, s7, s8, s9, s9Monthly, renters);
   } finally {
     console.log = log;
   }
@@ -98,7 +98,7 @@ assert.equal(sf.values.s10_on_track, 470);
 assert.equal(sf.values.s10_target, 425);
 assert.equal(sf.values.s10_target_basis, "The board's target is to help 425 renters this year.");
 assert.equal(sf.values.s10_target_position, "We are 25 renters ahead of our target for this point in the year.");
-assert.deepEqual(sf.warnings, []);
+assert.ok(!sf.warnings.some((w) => w.includes("target")));
 assert.deepEqual(sf.charts.slide10[1], ["Jul", 143, 128, "", "", "", ""]);
 assert.deepEqual(sf.charts.slide10[3], ["Sep", 207, 182, 207, 207, 207, 207]);
 assert.deepEqual(sf.charts.slide10[12], ["Jun", "", 425, 475, 549, 396, 525]);
@@ -106,14 +106,26 @@ assert.deepEqual(sf.charts.slide10[12], ["Jun", "", 425, 475, 549, 396, 525]);
 const fallback = run("2026-09-01", null, [], targets(["FY25/26", "400"]));
 assert.equal(fallback.values.s10_target, 400);
 assert.equal(fallback.values.s10_target_basis, "A target hasn't been set for FY26/27 yet, so this uses FY25/26's target of 400 renters.");
-assert.equal(fallback.warnings.length, 1);
+assert.equal(fallback.warnings.filter((w) => w.includes("target")).length, 1);
 // Neither: no Target line.
 const none = run("2026-09-01");
 assert.equal(none.values.s10_target, "");
 assert.equal(none.charts.slide10[12][2], "");
-assert.equal(none.warnings.length, 1);
+assert.equal(none.warnings.filter((w) => w.includes("target")).length, 1);
 assert.equal(run("2026-09-01", null, [], targets(["FY26/27", "1,200"])).values.s10_target, 1200);
 assert.throws(() => run("2026-09-01", null, [], targets(["FY26/27", "about 400"])), /"about 400" isn't a whole number/);
+// Trend charts: 13 months to the report month, saved months filled in.
+const tr = run("2026-09-01", null, [{ month: "2026-08-01", figures: { s4_total_capacity: 150, s6_capacity_pct: 90 } }]);
+assert.equal(tr.charts.slide2.length, 14);
+assert.deepEqual(tr.charts.slide2[1], ["Sep 2025", "", "", "", "", ""]);
+assert.deepEqual(tr.charts.slide2[12].slice(0, 2), ["Aug 2026", 150]);
+assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", tr.values.s4_total_capacity, 6, tr.values.s7_total_closed, 129, 207]);
+assert.deepEqual(tr.charts.slide3[12].slice(0, 2), ["Aug 2026", 90]);
+assert.ok(tr.warnings.some((w) => w.startsWith("No saved figures for Sep 2025,")));
+// Slide 9's chart: July to September filled, later months blank.
+assert.deepEqual(tr.charts.slide9[0], ["Month", "Legal advice", "Legal task", "Information", "Legal support", "Court or tribunal representation", "Other representation"]);
+assert.deepEqual(tr.charts.slide9[1], ["Jul", 23, 4, 0, 19, 1, 13]);
+assert.deepEqual(tr.charts.slide9[4], ["Oct", "", "", "", "", "", ""]);
 // Saved months win over recalculating.
 const sh = run("2026-09-01", null, [{ month: "2026-07-01", figures: { s8_total_helped_fy: 58 } }]);
 assert.equal(sh.charts.slide10[1][1], 58);
@@ -127,5 +139,22 @@ assert.equal(saved.values.s8_progressed_change, "the same number as the previous
 
 // The snapshot row holds numbers only.
 assert.ok(Object.values(saved.snapshot.figures).every((v) => typeof v === "number"));
+
+// leftovers: placeholders still in the filled deck, found in shapes,
+// table cells and groups, even when formatting splits them across runs.
+const leftoversBlock = block("leftovers", "readDeck", "figures");
+const run_ = (content) => ({ textRun: { content } });
+const deck = {
+  slides: [
+    { pageElements: [{ shape: { text: { textElements: [run_("We helped 207 renters. {" + "{s8_tota"), run_("l_typo}" + "}")] } } }] },
+    { pageElements: [{ table: { tableRows: [{ tableCells: [{ text: { textElements: [run_("{" + "{chart_s2}" + "}")] } }] }] } }] },
+    { pageElements: [{ elementGroup: { children: [{ shape: { text: { textElements: [run_("Done")] } } }] } }] },
+  ],
+};
+const quiet = (f) => { const log = console.log; console.log = () => {}; try { return f(); } finally { console.log = log; } };
+const left = quiet(() => leftoversBlock({ data: deck }, { data: { warnings: ["earlier"] } }));
+assert.deepEqual(left.names, ["s8_total_typo", "chart_s2"]);
+assert.equal(left.warnings.length, 2);
+assert.deepEqual(quiet(() => leftoversBlock({ data: { slides: [] } }, { data: { warnings: [] } })).names, []);
 
 console.log("ok");
