@@ -40,6 +40,10 @@ CLONE_FROM = {
     "slide9Monthly": "slide5",
     "snapshotDone": "existingLink",
     "leftovers": "existingLink",
+    "writeChart2": "writeChart6",
+    "writeChart3": "writeChart6",
+    "writeChart9": "writeChart6",
+    "writeChart10": "writeChart6",
     "snapshotSaved": "existingLink",
     "isSnapshot": "alreadyMade",
 }
@@ -90,6 +94,24 @@ def ensure(name):
     blocks[name] = block
 
 
+# The chart tabs each writeChart block fills: tab, A1 range, and the
+# figures.data.charts entry. Must match templates/build_chart_template.py.
+CHART_WRITES = {
+    "writeChart": ("slide5", "slide5!A1:D4"),
+    "writeChart2": ("slide2", "slide2!A1:F14"),
+    "writeChart3": ("slide3", "slide3!A1:E14"),
+    "writeChart6": ("slide6", "slide6!A1:B4"),
+    "writeChart7": ("slide7", "slide7!A1:B4"),
+    "writeChart9": ("slide9", "slide9!A1:G13"),
+    "writeChart10": ("slide10", "slide10!A1:G13"),
+}
+
+
+def set_field(name, key, value):
+    t = settings(name)
+    t[t.index(key) + 1] = value
+
+
 def query_text(path):
     text = path.read_text()
     # Clerk queries take :month so they also run in psql.
@@ -98,6 +120,10 @@ def query_text(path):
 
 for name in CLONE_FROM:
     ensure(name)
+for name, (tab, a1) in CHART_WRITES.items():
+    set_field(name, "sheetName", tab)
+    set_field(name, "sheetRange", a1)
+    set_field(name, "sheetUpdate", "{{ figures.data.charts.%s }}" % tab)
 for path in sorted(BLOCKS.iterdir()):
     assert path.stem in blocks, f"no block {path.stem} in the export"
     set_query(path.stem, query_text(path))

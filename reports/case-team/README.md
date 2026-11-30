@@ -84,11 +84,11 @@ These blocks have no code file. Drive calls pass `supportsAllDrives=true`.
 
 | Block | Resource | Call |
 | --- | --- | --- |
-| `readSettings` | Reports Sheets | Read `{{ setup.data.settingsSheetId }}`, range `targets!A:B`, first row as headers |
+| `readSettings` | Reports Sheets | Read data from `{{ setup.data.settingsSheetId }}`, A1 notation `targets!A:B`, as formatted strings |
 | `findExisting` | Reports Drive | `GET /files`, the month's deck by name in the deck folder |
 | `copyChartSheet` | Reports Drive | `POST /files/{id}/copy` of the chart template into `Chart data` |
-| `writeChart`, `writeChart2`, `writeChart3`, `writeChart6`, `writeChart7`, `writeChart9`, `writeChart10` | Reports Sheets | Update the copy's tab of the same slide from `figures.data.charts`, with A1 ranges that name the tab (`slide2!A1:F14`, `slide3!A1:E14`, `slide9!A1:G13`, `slide10!A1:G13`) |
-| `readCharts` | Sheets API | `GET spreadsheets/{{ copyChartSheet.data.id }}?fields=sheets(properties.title,charts.chartId)`, for `chartRequests` to find each tab's chart. Retool's Google Sheets integration may not return charts; if not, use a REST resource on `https://sheets.googleapis.com/v4` with the same service account |
+| `writeChart`, `writeChart2`, `writeChart3`, `writeChart6`, `writeChart7`, `writeChart9`, `writeChart10` | Reports Sheets | Update the copy's tab of the same slide from `figures.data.charts`, with an A1 range that names the tab. The generator sets each one's tab and range (`CHART_WRITES`) and creates the missing ones from `writeChart6` |
+| `readCharts` | Reports Sheets | Get spreadsheet info for `{{ copyChartSheet.data.id }}`, for `chartRequests` to find each tab's chart |
 | `copyDeck` | Reports Drive | `POST /files/{id}/copy` of the deck template into the year's folder |
 | `fillText`, `fillCharts` | Reports Slides | `POST /presentations/{id}:batchUpdate` |
 | `readDeck` | Reports Slides | `GET /presentations/{id}` of the filled copy, for `leftovers` |
