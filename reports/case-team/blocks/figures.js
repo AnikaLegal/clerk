@@ -114,15 +114,26 @@ values.s5_received_change =
   s5Change === 0
     ? "the same number as last month"
     : `which is a ${Math.abs(s5Change)}% ${s5Change < 0 ? "decrease" : "increase"} in the number of submissions received compared to last month`;
+// Slide 5's chart: submissions each month by type, for the 13 months to
+// this one; slide 1 gives this financial year's monthly average.
+const s5Monthly = toRows(slide5Monthly.data);
+unshown(s5Monthly, "Slide 5 chart");
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const s5Months = [...Array(13).keys()].reverse().map((back) => {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - back, 1));
+  return { key: d.toISOString().slice(0, 7), label: `${MONTH_LABELS[d.getUTCMonth()]} ${d.getUTCFullYear()}` };
+});
+const monthReceived = (key, topic) =>
+  n((s5Monthly.find((r) => r.month === key && r.topic === topic) || {}).received);
 charts.slide5 = [
-  ["Topic", "Received", "Eligible", "Awaiting assignment"],
-  ...TOPICS.map(([, key, label]) => [
-    label,
-    values[`s5_${key}_received`],
-    values[`s5_${key}_eligible`],
-    values[`s5_${key}_awaiting`],
-  ]),
+  ["Month", ...TOPICS.map(([, , label]) => label)],
+  ...s5Months.map(({ key, label }) => [label, ...TOPICS.map(([topic]) => monthReceived(key, topic))]),
 ];
+const fyMonths = s5Months.slice(-(((date.getUTCMonth() + 6) % 12) + 1));
+values.s1_submissions_avg = Math.round(
+  fyMonths.reduce((t, { key }) => t + TOPICS.reduce((u, [topic]) => u + monthReceived(key, topic), 0), 0) /
+    fyMonths.length,
+);
 
 // Slide 6: cases open at month end, by stage and topic.
 const s6 = toRows(slide6.data);
@@ -458,11 +469,35 @@ if (missingMonths.length) {
 }
 for (const warning of warnings) console.log(`Warning: ${warning}`);
 
+// Table cells in the template hold short placeholders, tN_row_col (as laid
+// out by templates/build_deck.py), so long figure names don't wrap them.
+// Each maps to its figure here; they aren't figures themselves, so they
+// stay out of the snapshot.
+const cells = {};
+const table = (name, rows, cols, key) =>
+  rows.forEach((row, r) => cols.forEach((col, c) => {
+    const k = key(row, col);
+    if (k) cells[`${name}_${r + 1}_${c + 1}`] = values[k];
+  }));
+const TOPIC_KEYS = TOPICS.map(([, key]) => key);
+table("t4", ["lawyers", "paralegals", "total"], ["users", "capacity"], (row, col) =>
+  row === "total" ? (col === "capacity" ? "s4_total_capacity" : null) : `s4_${row}_${col}`);
+table("t5", [...TOPIC_KEYS, "total"], ["received", "eligible", "awaiting"], (row, col) => `s5_${row}_${col}`);
+table("t6", ["total", ...STAGES.map(([, key]) => key)], [...TOPIC_KEYS, "total"], (row, col) => `s6_${row}_${col}`);
+table("t7", [...TOPIC_KEYS, "total"], ["closed", "legal_services"], (row, col) => `s7_${row}_${col}`);
+table("t8a", [...TOPIC_KEYS, "total"], ["progressed"], (row, col) => `s8_${row}_${col}`);
+table("t8b", [...TOPIC_KEYS, "total"], ["helped"], (row, col) => `s8_${row}_${col}`);
+table("t9", ["discrete", "ongoing", "total", "excluding_referrals"], ["q1", "q2", "q3", "q4", "total"], (row, col) => `s9_${row}_${col}`);
+// The This FY table has one column, with no label column before it, and
+// the still-open table one row, so their codes count from 0.
+TOPIC_KEYS.concat("total").forEach((key, r) => { cells[`t8c_${r + 1}_0`] = values[`s8_${key}_helped_fy`]; });
+cells.t9b_0_1 = values.s9_ongoing_still_open;
+
 // One replaceAllText request per placeholder: the name in double braces.
 // The braces are built from single characters because Retool's editor reads
 // a literal double brace as its own template syntax.
 const placeholder = (name) => "{" + "{" + name + "}" + "}";
-const textRequests = Object.entries(values).map(([key, value]) => ({
+const textRequests = Object.entries({ ...values, ...cells }).map(([key, value]) => ({
   replaceAllText: {
     containsText: { text: placeholder(key), matchCase: true },
     replaceText: String(value),

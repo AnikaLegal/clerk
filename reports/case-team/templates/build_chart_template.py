@@ -2,9 +2,9 @@
 slide, holding sample figures for the chart to draw from.
 
 Each run writes the month's figures over the sample ones in a copy, so the
-tab names and ranges here must match the writeChart blocks: slide2!A1:F14,
-slide3!A1:E14, slide9!A1:G13 and slide10!A1:G13 for the newer charts. Upload the
-result to the shared drive's Templates folder as a Google Sheets file.
+tab names and table sizes here must match CHART_WRITES in build/generate.py.
+Upload the result to the shared drive's Templates folder as a Google Sheets
+file.
 
 Usage: build_chart_template.py <out.xlsx>
 """
@@ -27,19 +27,20 @@ def sheet(title, rows, first=False):
         ws.column_dimensions[col].width = 20
     return ws
 
-s5 = sheet("slide5", [
-    ["Topic", "Received", "Eligible", "Awaiting assignment"],
-    ["Repairs", 18, 17, 3],
-    ["Bonds", 20, 18, 1],
-    ["Eviction (Retaliatory)", 23, 13, 2],
-], first=True)
+# Slide 5: submissions each month by type, for 13 months, stacked.
+MONTHS_13 = ["Sep 2025", "Oct 2025", "Nov 2025", "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026",
+             "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026"]
+s5 = sheet("slide5", [["Month", "Repairs", "Bonds", "Eviction (Retaliatory)"]]
+           + [[m, 25, 20, 15] for m in MONTHS_13], first=True)
 bar = BarChart()
 bar.type = "col"
+bar.grouping = "stacked"
+bar.overlap = 100
 bar.title = "Submissions received"
-bar.y_axis.title = "Cases"
-bar.add_data(Reference(s5, min_col=2, max_col=4, min_row=1, max_row=4), titles_from_data=True)
-bar.set_categories(Reference(s5, min_col=1, min_row=2, max_row=4))
-bar.width, bar.height = 18, 9
+bar.y_axis.title = "Submissions"
+bar.add_data(Reference(s5, min_col=2, max_col=4, min_row=1, max_row=14), titles_from_data=True)
+bar.set_categories(Reference(s5, min_col=1, min_row=2, max_row=14))
+bar.width, bar.height = 24, 8
 s5.add_chart(bar, "F2")
 
 def pie_sheet(title, header, rows, chart_title):

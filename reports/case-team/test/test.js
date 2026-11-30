@@ -15,7 +15,7 @@ const fixture = (query, month) => {
 };
 
 const setupBlock = block("setup", "whoami", "startTrigger");
-const figuresBlock = block("figures", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters");
+const figuresBlock = block("figures", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide5Monthly", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters");
 const whoami = { data: [{ current_user: "clerk_staging_reader" }] };
 
 const run = (month, previousFigures, history = [], settings = []) => {
@@ -23,11 +23,11 @@ const run = (month, previousFigures, history = [], settings = []) => {
   const readPrevious = { data: previousFigures ? [{ figures: previousFigures }] : [] };
   const readHistory = { data: history };
   const readSettings = { data: settings };
-  const [s4, s5, s6, s7, s8, s9, s9Monthly, renters] = [4, 5, 6, 7, 8, 9, "slide9Monthly", "renters"].map((n) => ({ data: fixture(n, setup.data.month) }));
+  const [s4, s5, s5Monthly, s6, s7, s8, s9, s9Monthly, renters] = [4, 5, "slide5Monthly", 6, 7, 8, 9, "slide9Monthly", "renters"].map((n) => ({ data: fixture(n, setup.data.month) }));
   const log = console.log;
   console.log = () => {};
   try {
-    return figuresBlock(setup, readPrevious, readHistory, readSettings, s4, s5, s6, s7, s8, s9, s9Monthly, renters);
+    return figuresBlock(setup, readPrevious, readHistory, readSettings, s4, s5, s5Monthly, s6, s7, s8, s9, s9Monthly, renters);
   } finally {
     console.log = log;
   }
@@ -122,6 +122,19 @@ assert.deepEqual(tr.charts.slide2[12].slice(0, 2), ["Aug 2026", 150]);
 assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", tr.values.s4_total_capacity, 6, tr.values.s7_total_closed, 129, 207]);
 assert.deepEqual(tr.charts.slide3[12].slice(0, 2), ["Aug 2026", 90]);
 assert.ok(tr.warnings.some((w) => w.startsWith("No saved figures for Sep 2025,")));
+// Table cells use short codes for their figures, kept out of the snapshot.
+const filled = Object.fromEntries(tr.textRequests.map((t) => [t.replaceAllText.containsText.text, t.replaceAllText.replaceText]));
+assert.equal(filled["{" + "{t6_4_2}" + "}"], String(tr.values.s6_advice_bonds));
+assert.equal(filled["{" + "{t8c_4_0}" + "}"], String(tr.values.s8_total_helped_fy));
+assert.equal(filled["{" + "{t9_4_5}" + "}"], String(tr.values.s9_excluding_referrals_total));
+assert.ok(!Object.keys(tr.snapshot.figures).some((k) => /^t\d/.test(k)));
+// Slide 5's chart: 13 months of submissions by type; slide 1 averages
+// this year's months (July to September: 72, 64 and 61).
+assert.equal(tr.charts.slide5.length, 14);
+assert.deepEqual(tr.charts.slide5[0], ["Month", "Repairs", "Bonds", "Eviction (Retaliatory)"]);
+assert.equal(tr.charts.slide5[13][0], "Sep 2026");
+assert.equal(tr.charts.slide5[13].slice(1).reduce((a, b) => a + b), 61);
+assert.equal(tr.values.s1_submissions_avg, 66);
 // Slide 9's chart: July to September filled, later months blank.
 assert.deepEqual(tr.charts.slide9[0], ["Month", "Legal advice", "Legal task", "Information", "Legal support", "Court or tribunal representation", "Other representation"]);
 assert.deepEqual(tr.charts.slide9[1], ["Jul", 23, 4, 0, 19, 1, 13]);

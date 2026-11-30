@@ -38,6 +38,7 @@ CLONE_FROM = {
     "slide9": "slide5",
     "renters": "slide5",
     "slide9Monthly": "slide5",
+    "slide5Monthly": "slide5",
     "snapshotDone": "existingLink",
     "leftovers": "existingLink",
     "writeChart2": "writeChart6",
@@ -50,7 +51,7 @@ CLONE_FROM = {
 
 # Run order. Each path is a chain; a path that starts at a branch names the
 # branch and which way it leaves it (0 = condition true, 1 = else).
-MAIN = ["startTrigger", "whoami", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters", "figures", "isSnapshot"]
+MAIN = ["startTrigger", "whoami", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide5Monthly", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters", "figures", "isSnapshot"]
 SNAPSHOT_PATH = ("isSnapshot", 0, ["saveSnapshotOnly", "snapshotDone"])
 REPORT_PATH = ("isSnapshot", 1, ["folders", "findExisting", "alreadyMade"])
 EXISTS_PATH = ("alreadyMade", 0, ["existingLink"])
@@ -97,7 +98,7 @@ def ensure(name):
 # The chart tabs each writeChart block fills: tab, A1 range, and the
 # figures.data.charts entry. Must match templates/build_chart_template.py.
 CHART_WRITES = {
-    "writeChart": ("slide5", "slide5!A1:D4"),
+    "writeChart": ("slide5", "slide5!A1:D14"),
     "writeChart2": ("slide2", "slide2!A1:F14"),
     "writeChart3": ("slide3", "slide3!A1:E14"),
     "writeChart6": ("slide6", "slide6!A1:B4"),
