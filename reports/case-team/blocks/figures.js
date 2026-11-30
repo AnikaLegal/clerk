@@ -520,7 +520,7 @@ return {
     figures: snapshotFigures,
     // "current": today's capacity saved for a past month, to be replaced
     // with the month's own figure.
-    capacitySource: setup.data.isLatestMonth ? "calculated" : "current",
+    capacitySource: setup.data.isMonthsCapacity ? "calculated" : "current",
   },
   lastMonthFrom: previous ? "snapshot" : "recalculated",
   // Problems someone should fix, for the run's Slack post.

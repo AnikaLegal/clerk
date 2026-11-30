@@ -64,6 +64,38 @@ python3 build/generate.py <export.json> <import.json>
 The generator keeps the settings that live only in Retool. Import the result
 as a new workflow, check it, then delete the old one.
 
+## Backfilling past months
+
+The **Case Team report backfill** workflow saves a range of past months'
+figures, so the trend charts and comparisons have them. It runs the published
+Case Team report once per month, oldest first, in snapshot mode with force,
+so each month's saved figures are replaced and no files are made. Run it in
+the environment to fill, with test JSON parameters such as:
+
+```json
+{"from": "2025-07", "to": "2026-10"}
+```
+
+`backfill/` holds its code blocks: `months` lists the runs, the `runMonths`
+loop block runs the Case Team report for each (Retool Workflow runner, run
+until finished, parameters `{{ value }}`), and `summary` lists the months
+run. The loop stops at the first month that fails; re-run from that month.
+Each month's own run, in the Case Team report's run history, logs whether
+it saved. Capacity is saved as today's for a past month (`capacity_source`
+`current`).
+
+Clerk keeps no past capacity, and the undated "provided legal services" tick
+makes recalculated renters helped higher than what was reported, so
+`backfill/published_history.sql` replaces both with CT Monthly Dash's
+published figures for July 2025 to October 2026, recalculates % of capacity
+used, and marks those months `spreadsheet`. Slide 10's projected lines use
+last year's monthly increases, so it also estimates the two months without a
+usable published figure (October 2025 and June 2026; see the file). Backfill
+from July 2025 first, so every month of last year has a row. Run it once in a
+Retool Database query in each environment after backfilling (it names the
+environment to update). A later backfill of those months with force
+overwrites it, so re-run it afterwards.
+
 ## Testing
 
 ```bash

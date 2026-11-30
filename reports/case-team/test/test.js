@@ -39,6 +39,9 @@ assert.equal(feb.month, "2026-02-01");
 assert.equal(feb.fyFolderName, "FY25-26");
 assert.equal(setupBlock(whoami, { data: { month: "2026-07" } }).fyFolderName, "FY26-27");
 assert.equal(feb.mode, "report");
+// A month before last can't have its own capacity, whatever today is.
+assert.equal(feb.isMonthsCapacity, false);
+assert.equal(run("2026-02-01").snapshot.capacitySource, "current");
 assert.throws(() => setupBlock(whoami, { data: { month: "2026-02", mode: "snap" } }), /isn't report or snapshot/);
 assert.throws(() => setupBlock(whoami, { data: { month: "2999-01" } }), /hasn't ended yet/);
 assert.throws(() => setupBlock({ data: [{ current_user: "someone" }] }, { data: {} }), /Unexpected database user/);
@@ -180,5 +183,14 @@ assert.deepEqual(reqs.map((r) => [r.replaceAllShapesWithSheetsChart.containsText
 ]);
 assert.equal(reqs[0].replaceAllShapesWithSheetsChart.spreadsheetId, "copy");
 assert.throws(() => quiet(() => chartRequestsBlock(sheets(["slide5", [1, 2]]), { data: { id: "copy" } })), /slide5 tab has 2 charts/);
+
+// backfill: the months from and to, both included, as snapshot inputs.
+const monthsBlock = new Function("startTrigger", fs.readFileSync(path.join(here, "..", "backfill", "months.js"), "utf8"));
+const months = quiet(() => monthsBlock({ data: { from: "2025-09", to: "2026-08" } }));
+assert.equal(months.length, 12);
+assert.deepEqual(months[0], { month: "2025-09", mode: "snapshot", force: true });
+assert.equal(months[4].month, "2026-01");
+assert.throws(() => quiet(() => monthsBlock({ data: { from: "2026-08", to: "2025-09" } })), /is before/);
+assert.throws(() => quiet(() => monthsBlock({ data: { from: "2020-01", to: "2026-01" } })), /more than 36 months/);
 
 console.log("ok");

@@ -34,9 +34,11 @@ const parts = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Australia/Melbourne",
   year: "numeric",
   month: "2-digit",
+  day: "2-digit",
 }).formatToParts(new Date());
 const thisYear = Number(parts.find((p) => p.type === "year").value);
 const thisMonth = Number(parts.find((p) => p.type === "month").value);
+const today = Number(parts.find((p) => p.type === "day").value);
 const lastMonth =
   thisMonth === 1 ? `${thisYear - 1}-12-01` : `${thisYear}-${String(thisMonth - 1).padStart(2, "0")}-01`;
 
@@ -66,9 +68,9 @@ return {
   month,
   mode,
   force: input.force === true,
-  // Capacity only has a current value, so it is the month's own only when
-  // the month has just ended.
-  isLatestMonth: month === lastMonth,
+  // Capacity only has a current value, so it counts as the month's own only
+  // in the first week after the month ends.
+  isMonthsCapacity: month === lastMonth && today <= 7,
   environment,
   templateDeckId: TEMPLATE_DECK_ID,
   templateChartSheetId: TEMPLATE_CHART_SHEET_ID,
