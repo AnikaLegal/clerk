@@ -36,6 +36,21 @@ Inputs, as JSON on the start trigger:
 | `mode` | `report` or `snapshot` (saves the figures only, no files) | `report` |
 | `force` | `true` makes a new report, or replaces a saved row, even if one exists | `false` |
 
+### Saved capacity
+
+Clerk only knows today's case capacity, not what it was in a past month, so
+each saved row records where its capacity came from in `capacity_source`:
+
+| Value | When | What to do |
+| --- | --- | --- |
+| `calculated` | The run was in the first 7 days after the month ended, so today's capacity is the month's own | Nothing |
+| `current` | The run was later, or for an older month, so today's capacity stands in | Replace it with the month's real figure if there is one |
+| `spreadsheet` | Copied from CT Monthly Dash by `backfill/published_history.sql` | Nothing; re-run that file after forcing any of its months |
+
+Run each month's report in its first week so its capacity is saved as
+`calculated`. A forced run replaces the whole row, including a
+`spreadsheet` month's published figures.
+
 ## Layout
 
 - `blocks/`: one file per workflow block with code, named after the block.
