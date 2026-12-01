@@ -12,7 +12,9 @@ import sys
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+from openpyxl.chart.axis import ChartLines
 from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.marker import Marker
 
 out = sys.argv[1]
 wb = Workbook()
@@ -40,6 +42,7 @@ bar.title = "Submissions received"
 bar.y_axis.title = "Submissions"
 bar.add_data(Reference(s5, min_col=2, max_col=4, min_row=1, max_row=14), titles_from_data=True)
 bar.set_categories(Reference(s5, min_col=1, min_row=2, max_row=14))
+bar.legend.position = "t"
 bar.width, bar.height = 24, 8
 s5.add_chart(bar, "F2")
 
@@ -49,8 +52,13 @@ def pie_sheet(title, header, rows, chart_title):
     pie.title = chart_title
     pie.add_data(Reference(ws, min_col=2, min_row=1, max_row=4), titles_from_data=True)
     pie.set_categories(Reference(ws, min_col=1, min_row=2, max_row=4))
+    # Each slice is labelled with its topic and share, so there's no legend.
     pie.dataLabels = DataLabelList()
+    pie.dataLabels.showCatName = True
     pie.dataLabels.showPercent = True
+    pie.dataLabels.showLeaderLines = True
+    pie.dataLabels.position = "outEnd"
+    pie.legend = None
     pie.width, pie.height = 14, 9
     ws.add_chart(pie, "D2")
 
@@ -72,6 +80,7 @@ def trend_sheet(title, header, rows, chart_title, y_title):
     line.y_axis.title = y_title
     line.add_data(Reference(ws, min_col=2, max_col=len(header) + 1, min_row=1, max_row=len(MONTHS) + 1), titles_from_data=True)
     line.set_categories(Reference(ws, min_col=1, min_row=2, max_row=len(MONTHS) + 1))
+    line.legend.position = "t"
     line.width, line.height = 30, 8
     ws.add_chart(line, "H2")
 
@@ -115,9 +124,14 @@ s10 = sheet("slide10", [["Month", "Actual", "Target", "Projected", "Ambitious", 
                 *([207 + 35 * (i - 2)] if i >= 2 else [""])] for i, m in enumerate(FY_MONTHS)])
 forecast = LineChart()
 forecast.title = "Renters helped this financial year"
-forecast.y_axis.title = "Renters"
+forecast.y_axis.title = "Renters helped"
+forecast.y_axis.majorUnit = 50
+forecast.y_axis.minorUnit = 25
+forecast.y_axis.minorGridlines = ChartLines()
+forecast.legend.position = "t"
 forecast.add_data(Reference(s10, min_col=2, max_col=7, min_row=1, max_row=13), titles_from_data=True)
 forecast.set_categories(Reference(s10, min_col=1, min_row=2, max_row=13))
+forecast.series[0].marker = Marker(symbol="circle", size=7)
 forecast.width, forecast.height = 18, 10
 s10.add_chart(forecast, "I2")
 wb.save(out)
