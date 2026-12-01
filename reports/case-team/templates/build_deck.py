@@ -275,8 +275,8 @@ add_paragraph_after(last, "Average progression: this year's pace (%s a month), %
 # and smaller text column.
 pic10 = shape(s10, 220)
 pic10._element.getparent().remove(pic10._element)
-chart_box(s10, "chart_s10", Emu(152400), Emu(1191800), Emu(5500000), Emu(2759901))
 t10.left, t10.top, t10.width, t10.height = Emu(5800000), Emu(800000), Emu(3250000), Emu(3900000)
+chart_box(s10, "chart_s10", Emu(152400), t10.top, Emu(5500000), Emu(2759901))
 for paragraph in t10.text_frame.paragraphs:
     for run in paragraph.runs:
         run.font.size = Pt(11)
