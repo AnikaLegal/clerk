@@ -15,6 +15,8 @@ from openpyxl.chart import BarChart, LineChart, PieChart, Reference
 from openpyxl.chart.axis import ChartLines
 from openpyxl.chart.label import DataLabelList
 from openpyxl.chart.marker import Marker
+from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.drawing.line import LineProperties
 
 out = sys.argv[1]
 wb = Workbook()
@@ -134,4 +136,9 @@ forecast.set_categories(Reference(s10, min_col=1, min_row=2, max_row=13))
 forecast.series[0].marker = Marker(symbol="circle", size=7)
 forecast.width, forecast.height = 18, 10
 s10.add_chart(forecast, "I2")
+
+# No background or border, so the charts sit on the slides' own background.
+for ws in wb.worksheets:
+    for chart in ws._charts:
+        chart.graphical_properties = GraphicalProperties(noFill=True, ln=LineProperties(noFill=True))
 wb.save(out)

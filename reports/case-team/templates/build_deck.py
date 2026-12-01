@@ -74,9 +74,11 @@ def replace_paragraphs(text_shape, mapping):
 
 def chart_box(slide, name, left, top, width, height):
     box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
+    # The chart that replaces the box keeps its outline and shadow, so it
+    # has neither.
     box.fill.background()
-    box.line.color.rgb = RGBColor(0x88, 0x87, 0x80)
-    box.line.width = Pt(0.75)
+    box.line.fill.background()
+    box.shadow.inherit = False
     box.text_frame.text = ph(name)
     run = box.text_frame.paragraphs[0].runs[0]
     run.font.size = Pt(14)
@@ -184,6 +186,8 @@ replace_paragraphs(shape(s7, 185), {
     r"This is an? (increase|decrease)": ph("s7_legal_services_change"),
 })
 swap_picture_for_box(s7, 184, "chart_s7")
+t7text = shape(s7, 185)
+t7text.left, t7text.top = Emu(4773168), Emu(749808)
 
 # Slide 1: the month, the reviewer's commentary, the monthly averages, the
 # client satisfaction scores (typed in by the reviewer, so highlighted like
@@ -212,8 +216,10 @@ replace_paragraphs(shape(s2, 130), {
 })
 swap_picture_for_box(s2, 131, "chart_s2")
 
-# Slide 3: the percentages trend chart.
-swap_picture_for_box(s3, 139, "chart_s3")
+# Slide 3: the percentages trend chart, as wide as slide 2's.
+pic3 = shape(s3, 139)
+pic3._element.getparent().remove(pic3._element)
+chart_box(s3, "chart_s3", Emu(356616), Emu(749808), Emu(8421600), Emu(2313300))
 
 # Slide 8: case progress. Both topic tables list Repairs, then other types;
 # only the shown types stay. The This FY table lines up with Renters Helped.
@@ -238,6 +244,8 @@ replace_paragraphs(shape(s8, 196), {
 
 # Slide 9: CLCA services by quarter, and the monthly chart.
 t9 = shape(s9, 207).table
+set_cell(t9, 1, 0, "Discrete")
+set_cell(t9, 2, 0, "Ongoing")
 for r, key in enumerate(["discrete", "ongoing", "total", "excluding_referrals"], start=1):
     for c, q in enumerate(["q1", "q2", "q3", "q4", "total"], start=1):
         set_cell(t9, r, c, cell("t9", r, c))
