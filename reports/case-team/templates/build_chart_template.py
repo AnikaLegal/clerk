@@ -131,6 +131,8 @@ forecast.y_axis.majorUnit = 50
 forecast.y_axis.minorUnit = 25
 forecast.y_axis.minorGridlines = ChartLines()
 forecast.legend.position = "t"
+# A month left out of the Actual line is joined across, not a gap.
+forecast.display_blanks = "span"
 forecast.add_data(Reference(s10, min_col=2, max_col=7, min_row=1, max_row=13), titles_from_data=True)
 forecast.set_categories(Reference(s10, min_col=1, min_row=2, max_row=13))
 forecast.series[0].marker = Marker(symbol="circle", size=7)

@@ -321,8 +321,10 @@ charts.slide9 = [
 ];
 
 // Slide 10: forecast of renters helped by the end of the financial year.
-// Past months come from their saved figures where there are any, so the
-// lines match what earlier reports showed; otherwise they are recalculated.
+// Past months come from their saved figures, so the lines match what
+// earlier reports showed. A year with some saved months leaves the others
+// out rather than recalculate them, since recalculated counts run higher
+// than reported ones; a year with none saved is recalculated.
 const history = Object.fromEntries(
   toRows(readHistory.data).map((r) => [
     String(r.month).slice(0, 7),
@@ -334,24 +336,37 @@ const monthKey = (startYear, k) => {
   const m = ((k + 5) % 12) + 1;
   return `${m >= 7 ? startYear : startYear + 1}-${String(m).padStart(2, "0")}`;
 };
-const helpedBy = (fy, k) => {
-  const saved = history[monthKey(fy === "this" ? fyStartYear : fyStartYear - 1, k)];
-  return saved && typeof saved.s8_total_helped_fy === "number"
-    ? saved.s8_total_helped_fy
-    : n(rentersTotal(fy, k).renters);
-};
 const MONTHS = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+// Renters helped by each month's end of a year, null where left out.
+const helpedByMonth = (fy) => {
+  const startYear = fy === "this" ? fyStartYear : fyStartYear - 1;
+  const saved = MONTHS.map((_, i) => history[monthKey(startYear, i + 1)]?.s8_total_helped_fy);
+  return saved.some((v) => typeof v === "number")
+    ? saved.map((v) => (typeof v === "number" ? v : null))
+    : MONTHS.map((_, i) => n(rentersTotal(fy, i + 1).renters));
+};
 const now = values.s8_total_helped_fy;
-const actual = MONTHS.map((_, i) => (i + 1 < fyMonth ? helpedBy("this", i + 1) : i + 1 === fyMonth ? now : null));
-const lastYear = MONTHS.map((_, i) => helpedBy("last", i + 1));
+const thisYear = helpedByMonth("this");
+const actual = MONTHS.map((_, i) => (i + 1 < fyMonth ? thisYear[i] : i + 1 === fyMonth ? now : null));
+const lastYear = helpedByMonth("last");
 // Day one: renters whose ticked cases were carried over from the year
 // before, so already count when the year starts.
 const dayOne = n(rentersTotal("this", 0).renters);
 const lastDayOne = n(rentersTotal("last", 0).renters);
-// Renters added each month last year.
-const lastYearMonthly = lastYear.map((v, i) => v - (i ? lastYear[i - 1] : lastDayOne));
+// Renters added each month last year, where it and the month before are known.
+const lastYearMonthly = lastYear
+  .map((v, i) => {
+    const before = i ? lastYear[i - 1] : lastDayOne;
+    return v === null || before === null ? null : v - before;
+  })
+  .filter((v) => v !== null);
+const lastKnown = lastYear.findLastIndex((v) => v !== null);
+if (!lastYearMonthly.length) {
+  throw new Error("Last financial year has too few saved months of renters helped for the forecast.");
+}
 const rates = {
-  projected: (lastYear[11] - lastDayOne) / 12,
+  // Last year's average month, up to its last known month.
+  projected: (lastYear[lastKnown] - lastDayOne) / (lastKnown + 1),
   ambitious: Math.max(...lastYearMonthly),
   conservative: Math.min(...lastYearMonthly),
   average_progression: (now - dayOne) / fyMonth,

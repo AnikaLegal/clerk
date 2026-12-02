@@ -145,6 +145,19 @@ assert.deepEqual(tr.charts.slide9[4], ["Oct", "", "", "", "", "", ""]);
 // Saved months win over recalculating.
 const sh = run("2026-09-01", null, [{ month: "2026-07-01", figures: { s8_total_helped_fy: 58 } }]);
 assert.equal(sh.charts.slide10[1][1], 58);
+// A year with saved months leaves the others out. Last year's published
+// figures without October and June: from day one's 81, increases of 13 to
+// 37 a month, and an average month of (381 - 81) / 11 to May.
+const published = { "2025-07": 94, "2025-08": 119, "2025-09": 152, "2025-11": 193, "2025-12": 228, "2026-01": 250, "2026-02": 282, "2026-03": 316, "2026-04": 353, "2026-05": 381, "2026-07": 108 };
+const gaps = run("2026-09-01", null, Object.entries(published).map(([m, v]) => ({ month: `${m}-01`, figures: { s8_total_helped_fy: v } })));
+assert.equal(gaps.values.s10_projected_rate, 27);
+assert.equal(gaps.values.s10_ambitious_rate, 37);
+assert.equal(gaps.values.s10_conservative_rate, 13);
+assert.equal(gaps.values.s10_projected, 452);
+assert.equal(gaps.values.s10_last_year_total, null);
+assert.ok(!("s10_last_year_total" in gaps.snapshot.figures));
+// This year's August isn't saved, so it's left out of the Actual line.
+assert.deepEqual(gaps.charts.slide10.slice(1, 4).map((r) => r[1]), [108, "", 207]);
 
 // Last month's saved row wins over recalculating.
 const saved = run("2026-02-01", { s5_total_received: 56, s6_total_total: 115, s7_total_closed: 42, s7_legal_services_pct: 45, s8_total_progressed: 78 });
