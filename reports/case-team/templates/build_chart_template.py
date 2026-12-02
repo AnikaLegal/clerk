@@ -141,4 +141,9 @@ s10.add_chart(forecast, "I2")
 for ws in wb.worksheets:
     for chart in ws._charts:
         chart.graphical_properties = GraphicalProperties(noFill=True, ln=LineProperties(noFill=True))
+
+# Tabs in slide order.
+for i, name in enumerate(sorted(wb.sheetnames, key=lambda n: int(n.removeprefix("slide")))):
+    wb.move_sheet(name, i - wb.sheetnames.index(name))
+wb.active = 0
 wb.save(out)
