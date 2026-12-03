@@ -1,152 +1,156 @@
-import { FormikProps } from 'formik'
+import { Alert, Button, Group, Select, TextInput } from '@mantine/core'
+import { UseFormReturnType } from '@mantine/form'
 import React from 'react'
-import { Button, Input, Dropdown, Form } from 'semantic-ui-react'
+import * as Yup from 'yup'
+
+export type PersonFormValues = {
+  full_name: string
+  email: string
+  address: string
+  phone_number: string
+  support_contact_preferences: string
+}
+
+export const PersonSchema: Yup.ObjectSchema<PersonFormValues> =
+  Yup.object().shape({
+    full_name: Yup.string()
+      .max(256, 'Must be 256 characters or less')
+      .required('Full name is required'),
+    email: Yup.string()
+      .email('Invalid email address')
+      .max(150, 'Must be 150 characters or less')
+      .defined(),
+    address: Yup.string().max(256, 'Must be 256 characters or less').defined(),
+    phone_number: Yup.string()
+      .max(32, 'Must be 32 characters or less')
+      .defined(),
+    support_contact_preferences: Yup.string().defined(),
+  })
 
 const CONTACT_OPTIONS = [
   {
-    key: 'EMPTY',
     value: '',
-    text: '-',
+    label: '-',
   },
-
   {
-    key: 'DIRECT_ONLY',
     value: 'DIRECT_ONLY',
-    text: 'Contact me directly instead of the renter',
+    label: 'Contact me directly instead of the renter',
   },
   {
-    key: 'COPY_ME_IN',
     value: 'COPY_ME_IN',
-    text: 'Contact the renter directly but copy me into every interaction',
+    label: 'Contact the renter directly but copy me into every interaction',
   },
   {
-    key: 'PERIODIC_UPDATE',
     value: 'PERIODIC_UPDATE',
-    text: 'Contact the renter directly but give me a fortnightly update',
+    label: 'Contact the renter directly but give me a fortnightly update',
   },
   {
-    key: 'FINAL_UPDATE',
     value: 'FINAL_UPDATE',
-    text: 'Contact the renter directly and give me an update only once the matter is finalised.',
+    label:
+      'Contact the renter directly and give me an update only once the matter is finalised.',
   },
   {
-    key: 'RENTER_MIA',
     value: 'RENTER_MIA',
-    text: "Contact the renter directly but you may contact me if you can't contact the renter.",
+    label:
+      "Contact the renter directly but you may contact me if you can't contact the renter.",
   },
 ]
 
 interface PersonFormProps {
   create?: boolean
   editable?: boolean
-  handleDelete?: (e: any) => void
-  formik: FormikProps<any>
+  handleDelete?: (e: React.MouseEvent<HTMLButtonElement>) => void
+  form: UseFormReturnType<PersonFormValues>
+  onSubmit: (values: PersonFormValues) => void
 }
 
-// Formik form component
 export const PersonForm: React.FC<PersonFormProps> = ({
   create,
   editable,
   handleDelete,
-  formik: {
-    values,
-    errors,
-    handleChange,
-    handleSubmit,
-    isSubmitting,
-    setFieldValue,
-  },
+  form,
+  onSubmit,
 }) => (
-  <Form
-    autoComplete="off"
-    onSubmit={handleSubmit}
-    error={Object.keys(errors).length > 0}
-  >
-    <div className={`field ${errors.full_name && 'error'}`}>
-      <label>Full name</label>
-      <Input
-        autoComplete="off"
-        placeholder="Jane Doe"
-        value={values.full_name}
-        name="full_name"
-        onChange={handleChange}
-        disabled={!editable}
-      />
-    </div>
-    <div className={`field ${errors.email && 'error'}`}>
-      <label>Email</label>
-      <Input
-        autoComplete="off"
-        placeholder="jane.doe@example.com"
-        value={values.email}
-        name="email"
-        onChange={handleChange}
-        disabled={!editable}
-      />
-    </div>
-    <div className={`field ${errors.address && 'error'}`}>
-      <label>Address</label>
-      <Input
-        autoComplete="off"
-        placeholder="123 Fake Street"
-        value={values.address}
-        name="address"
-        onChange={handleChange}
-        disabled={!editable}
-      />
-    </div>
-
-    <div className={`field ${errors.phone_number && 'error'}`}>
-      <label>Phone number</label>
-      <Input
-        autoComplete="off"
-        placeholder="04123456"
-        value={values.phone_number}
-        name="phone_number"
-        onChange={handleChange}
-        disabled={!editable}
-      />
-    </div>
-    <div className={`field ${errors.support_contact_preferences && 'error'}`}>
-      <label>Contact preferences (support workers only)</label>
-      <Dropdown
-        fluid
-        selection
-        placeholder="Select contact preferences"
-        options={CONTACT_OPTIONS}
-        onChange={(e, { value }) =>
-          setFieldValue('support_contact_preferences', value)
-        }
-        value={values.support_contact_preferences}
-        disabled={!editable}
-      />
-    </div>
-    {Object.entries(errors).map(([k, v]) => (
-      <div key={k} className="ui error message">
-        <div className="header">{k}</div>
-        <p>{v}</p>
-      </div>
-    ))}
-    {editable ? (
-      <Button
-        primary
-        type="submit"
-        disabled={isSubmitting}
-        loading={isSubmitting}
-      >
-        {create ? 'Create person' : 'Update person'}
-      </Button>
-    ) : null}
-    {!create && editable ? (
-      <Button
-        primary
-        color="red"
-        disabled={isSubmitting}
-        loading={isSubmitting}
-        onClick={handleDelete}
-      >
-        Delete
-      </Button>
-    ) : null}
-  </Form>
+  <form autoComplete="off" onSubmit={form.onSubmit(onSubmit)}>
+    <TextInput
+      autoComplete="off"
+      {...form.getInputProps('full_name')}
+      key={form.key('full_name')}
+      label="Full name"
+      placeholder="Jane Doe"
+      size="md"
+      mt="md"
+      disabled={!editable}
+    />
+    <TextInput
+      autoComplete="off"
+      {...form.getInputProps('email')}
+      key={form.key('email')}
+      label="Email"
+      placeholder="jane.doe@example.com"
+      size="md"
+      mt="md"
+      disabled={!editable}
+    />
+    <TextInput
+      autoComplete="off"
+      {...form.getInputProps('address')}
+      key={form.key('address')}
+      label="Address"
+      placeholder="123 Fake Street"
+      size="md"
+      mt="md"
+      disabled={!editable}
+    />
+    <TextInput
+      autoComplete="off"
+      {...form.getInputProps('phone_number')}
+      key={form.key('phone_number')}
+      label="Phone number"
+      placeholder="04123456"
+      size="md"
+      mt="md"
+      disabled={!editable}
+    />
+    <Select
+      {...form.getInputProps('support_contact_preferences')}
+      key={form.key('support_contact_preferences')}
+      label="Contact preferences (support workers only)"
+      placeholder="Select contact preferences"
+      data={CONTACT_OPTIONS}
+      size="md"
+      mt="md"
+      disabled={!editable}
+      withCheckIcon={false}
+      onChange={(value) =>
+        form.setFieldValue('support_contact_preferences', value ?? '')
+      }
+    />
+    {form.errors.non_field_errors && (
+      <Alert color="red" mt="md">
+        {form.errors.non_field_errors}
+      </Alert>
+    )}
+    {editable && (
+      <Group mt="md">
+        <Button
+          type="submit"
+          disabled={form.submitting}
+          loading={form.submitting}
+        >
+          {create ? 'Create person' : 'Update person'}
+        </Button>
+        {!create && (
+          <Button
+            color="red"
+            disabled={form.submitting}
+            loading={form.submitting}
+            onClick={handleDelete}
+          >
+            Delete
+          </Button>
+        )}
+      </Group>
+    )}
+  </form>
 )
