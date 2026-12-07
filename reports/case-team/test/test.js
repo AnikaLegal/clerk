@@ -18,8 +18,8 @@ const setupBlock = block("setup", "whoami", "startTrigger");
 const figuresBlock = block("figures", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide5Monthly", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters");
 const whoami = { data: [{ current_user: "clerk_staging_reader" }] };
 
-const run = (month, previousFigures, history = [], settings = []) => {
-  const setup = { data: setupBlock(whoami, { data: { month } }) };
+const run = (month, previousFigures, history = [], settings = [], input = {}) => {
+  const setup = { data: setupBlock(whoami, { data: { month, ...input } }) };
   const readPrevious = { data: previousFigures ? [{ figures: previousFigures }] : [] };
   const readHistory = { data: history };
   const readSettings = { data: settings };
@@ -54,11 +54,15 @@ assert.equal(f.s5_total_awaiting, 23);
 assert.equal(f.s6_total_total, 115);
 assert.equal(f.s7_total_closed, 42);
 assert.equal(f.s7_total_legal_services, 19);
-assert.equal(f.s7_closed_change, "6 fewer than the previous month");
+assert.equal(f.s7_closed_change, "6 fewer than last month");
 assert.equal(f.s8_total_progressed, 78);
 assert.equal(f.s8_open_cases, 161);
 assert.equal(f.s8_progression_pct, 48);
-assert.equal(f.s8_progressed_change, "6 fewer than the previous month");
+assert.equal(f.s8_progressed_change, "6 fewer than last month");
+assert.equal(f.month_end, "28 February");
+// The donut legends' shares are each topic's part of the total.
+assert.equal(f.s6_repairs_share_pct, Math.round((100 * f.s6_total_repairs) / f.s6_total_total));
+assert.equal(f.s7_bonds_share_pct, Math.round((100 * f.s7_bonds_closed) / f.s7_total_closed));
 // Renters with cases of more than one type count once in the totals.
 assert.equal(f.s8_repairs_helped + f.s8_bonds_helped + f.s8_eviction_retaliatory_helped, 122);
 assert.equal(f.s8_total_helped, 121);
@@ -99,17 +103,18 @@ assert.equal(sf.values.s10_average_progression, 525);
 assert.equal(sf.values.s10_on_track, 470);
 // The Target line rises from day one's 101 to 425, 182 by September.
 assert.equal(sf.values.s10_target, 425);
-assert.equal(sf.values.s10_target_basis, "The board's target is to help 425 renters this year.");
+assert.equal(sf.values.s10_fy_end_year, 2027);
 assert.equal(sf.values.s10_target_position, "We are 25 renters ahead of our target for this point in the year.");
 assert.ok(!sf.warnings.some((w) => w.includes("target")));
 assert.deepEqual(sf.charts.slide10[1], ["Jul", 143, 128, "", "", "", ""]);
+assert.deepEqual(sf.charts.slide10[0], ["Month", "Actual", "Target", "Projected", "Average", "Ambitious", "Conservative"]);
 assert.deepEqual(sf.charts.slide10[3], ["Sep", 207, 182, 207, 207, 207, 207]);
-assert.deepEqual(sf.charts.slide10[12], ["Jun", "", 425, 475, 549, 396, 525]);
+assert.deepEqual(sf.charts.slide10[12], ["Jun", "", 425, 475, 525, 549, 396]);
 // No target for this year: last year's, with a warning.
 const fallback = run("2026-09-01", null, [], targets(["FY25/26", "400"]));
 assert.equal(fallback.values.s10_target, 400);
-assert.equal(fallback.values.s10_target_basis, "A target hasn't been set for FY26/27 yet, so this uses FY25/26's target of 400 renters.");
 assert.equal(fallback.warnings.filter((w) => w.includes("target")).length, 1);
+assert.ok(fallback.warnings.some((w) => w.includes("slides 1 and 10")));
 // Neither: no Target line.
 const none = run("2026-09-01");
 assert.equal(none.values.s10_target, "");
@@ -121,15 +126,29 @@ assert.throws(() => run("2026-09-01", null, [], targets(["FY26/27", "about 400"]
 const tr = run("2026-09-01", null, [{ month: "2026-08-01", figures: { s4_total_capacity: 150, s6_capacity_pct: 90 } }]);
 assert.equal(tr.charts.slide2.length, 14);
 assert.deepEqual(tr.charts.slide2[1], ["Sep 2025", "", "", "", "", ""]);
-assert.deepEqual(tr.charts.slide2[12].slice(0, 2), ["Aug 2026", 150]);
-assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", tr.values.s4_total_capacity, 6, tr.values.s7_total_closed, 129, 207]);
+assert.deepEqual(tr.charts.slide2[12].slice(0, 3), ["Aug 2026", "", 150]);
+assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", 207, tr.values.s4_total_capacity, 129, tr.values.s7_total_closed, 6]);
 assert.deepEqual(tr.charts.slide3[12].slice(0, 2), ["Aug 2026", 90]);
 assert.ok(tr.warnings.some((w) => w.startsWith("No saved figures for Sep 2025,")));
 // Table cells use short codes for their figures, kept out of the snapshot.
 const filled = Object.fromEntries(tr.textRequests.map((t) => [t.replaceAllText.containsText.text, t.replaceAllText.replaceText]));
 assert.equal(filled["{" + "{t6_4_2}" + "}"], String(tr.values.s6_advice_bonds));
-assert.equal(filled["{" + "{t8c_4_0}" + "}"], String(tr.values.s8_total_helped_fy));
+// Slide 8's renters helped totals add up their topic rows; the distinct
+// counts are lower, since a renter can have cases of two types.
+const fyRows = ["repairs", "bonds", "eviction_retaliatory"].map((k) => tr.values[`s8_${k}_helped_fy`]);
+assert.equal(filled["{" + "{t8c_4_0}" + "}"], String(fyRows.reduce((a, b) => a + b)));
+assert.ok(fyRows.reduce((a, b) => a + b) > tr.values.s8_total_helped_fy);
+const monthRows = ["repairs", "bonds", "eviction_retaliatory"].map((k) => tr.values[`s8_${k}_helped`]);
+assert.equal(filled["{" + "{t8b_4_1}" + "}"], String(monthRows.reduce((a, b) => a + b)));
 assert.equal(filled["{" + "{t9_4_5}" + "}"], String(tr.values.s9_excluding_referrals_total));
+assert.equal(filled["{" + "{t7_4_3}" + "}"], `${tr.values.s7_legal_services_pct}%`);
+// Kickers are typed in capitals, so their dates are filled in capitals
+// before the same placeholders elsewhere.
+assert.deepEqual(tr.textRequests.slice(0, 2).map((t) => [t.replaceAllText.containsText.text, t.replaceAllText.replaceText]), [
+  ["AS AT {" + "{month_end}" + "}", "AS AT 30 SEPTEMBER"],
+  ["IN {" + "{month_name}" + "}", "IN SEPTEMBER"],
+]);
+assert.equal(filled["{" + "{month_name}" + "}"], "September");
 assert.ok(!Object.keys(tr.snapshot.figures).some((k) => /^t\d/.test(k)));
 // Slide 5's chart: 13 months of submissions by type; slide 1 averages
 // this year's months (July to September: 72, 64 and 61).
@@ -163,11 +182,62 @@ assert.deepEqual(gaps.charts.slide10.slice(1, 4).map((r) => r[1]), [108, "", 207
 const saved = run("2026-02-01", { s5_total_received: 56, s6_total_total: 115, s7_total_closed: 42, s7_legal_services_pct: 45, s8_total_progressed: 78 });
 assert.equal(saved.lastMonthFrom, "snapshot");
 assert.equal(saved.values.s5_received_change, "the same number as last month");
-assert.equal(saved.values.s7_closed_change, "the same number as the previous month");
-assert.equal(saved.values.s8_progressed_change, "the same number as the previous month");
+assert.equal(saved.values.s7_closed_change, "the same number as last month");
+assert.equal(saved.values.s8_progressed_change, "the same number as last month");
+assert.equal(saved.values.s6_open_change, "We have the same number of cases open as last month.");
+assert.equal(saved.values.s7_legal_services_change, "the same as last month");
+assert.equal(run("2026-02-01", { s7_legal_services_pct: 50 }).values.s7_legal_services_change, "down from 50% last month");
+assert.equal(run("2026-02-01", { s5_total_received: 70 }).values.s5_received_change, "20% fewer than last month");
 
-// The snapshot row holds numbers only.
-assert.ok(Object.values(saved.snapshot.figures).every((v) => typeof v === "number"));
+// The report month's saved row without slides_content (backfilled, or saved
+// before it was kept): without force, its numbers are used, and the sentences
+// and charts follow them.
+const fresh = run("2026-09-01");
+assert.equal(fresh.monthFrom, "recalculated");
+const thisMonth = {
+  s4_total_capacity: 200,
+  s5_repairs_received: 30, s5_bonds_received: 20, s5_eviction_retaliatory_received: 10, s5_total_received: 60,
+  s6_total_total: 180, s6_capacity_pct: 90,
+  s7_total_closed: 50, s8_total_progressed: 100, s8_total_helped_fy: 210,
+  s9_total_total: 300, s10_day_one: 100, s10_target: 400, s1_submissions_avg: 65,
+};
+const augustRow = { month: "2026-08-01", figures: { s5_repairs_received: 40, s5_bonds_received: 15, s5_eviction_retaliatory_received: 5 } };
+const remade = run("2026-09-01", null, [augustRow, { month: "2026-09-01", figures: thisMonth }]);
+assert.equal(remade.monthFrom, "saved figures");
+for (const [key, value] of Object.entries(thisMonth)) assert.equal(remade.values[key], value, key);
+// Figures the row doesn't hold are still recalculated.
+assert.equal(remade.values.s5_total_eligible, fresh.values.s5_total_eligible);
+assert.equal(remade.values.s6_capacity_position, "10% under capacity");
+assert.deepEqual(remade.charts.slide5[12], ["Aug 2026", 40, 15, 5]);
+assert.deepEqual(remade.charts.slide5[13], ["Sep 2026", 30, 20, 10]);
+assert.deepEqual(remade.charts.slide2[13].slice(0, 3), ["Sep 2026", 210, 200]);
+assert.equal(remade.charts.slide10[3][1], 210);
+assert.equal(remade.values.s10_target_position, "We are 35 renters ahead of our target for this point in the year.");
+// Forced, the month is recalculated; earlier saved months still count.
+const forced = run("2026-09-01", null, [augustRow, { month: "2026-09-01", figures: thisMonth }], [], { force: true });
+assert.equal(forced.monthFrom, "recalculated");
+assert.equal(forced.values.s5_total_received, fresh.values.s5_total_received);
+assert.deepEqual(forced.charts.slide5[12], ["Aug 2026", 40, 15, 5]);
+
+// A row saved with slides_content: without force, it is used exactly.
+const withDeck = {
+  ...fresh.snapshot.figures,
+  slides_content: { values: { ...fresh.values, s6_open_change: "Saved sentence." }, charts: { ...fresh.charts, slide9: [["Saved"]] } },
+};
+const repeated = run("2026-09-01", null, [{ month: "2026-09-01", figures: withDeck }]);
+assert.equal(repeated.monthFrom, "saved slides content");
+assert.equal(repeated.values.s6_open_change, "Saved sentence.");
+assert.deepEqual(repeated.charts.slide9, [["Saved"]]);
+assert.ok(repeated.textRequests.some((t) => t.replaceAllText.replaceText === "Saved sentence."));
+assert.deepEqual(repeated.snapshot.figures.slides_content, withDeck.slides_content);
+const reforced = run("2026-09-01", null, [{ month: "2026-09-01", figures: withDeck }], [], { force: true });
+assert.equal(reforced.monthFrom, "recalculated");
+assert.equal(reforced.values.s6_open_change, fresh.values.s6_open_change);
+
+// The snapshot row holds slides_content and, otherwise, numbers only.
+const { slides_content: savedContent, ...savedNumbers } = saved.snapshot.figures;
+assert.ok(Object.values(savedNumbers).every((v) => typeof v === "number"));
+assert.deepEqual(savedContent, { values: saved.values, charts: saved.charts });
 
 // leftovers: placeholders still in the filled deck, found in shapes,
 // table cells and groups, even when formatting splits them across runs.

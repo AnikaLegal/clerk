@@ -1,5 +1,7 @@
 -- Retool Database: one row per report month and environment.
--- figures holds every number the report shows, keyed by placeholder name.
+-- figures holds every number the report shows, keyed by placeholder name,
+-- and under slides_content, everything the run filled into the month's
+-- Slides file (values and chart data).
 -- capacity_source says where the s4_* capacity figures came from:
 -- calculated (in the first 7 days after the month ends), spreadsheet (copied
 -- from CT Monthly Dash) or current (today's value saved for a past month, to

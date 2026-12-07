@@ -14,16 +14,19 @@ and kept. Change a file here first, then copy it into Retool.
    (`clerk_staging_reader` is staging; `clerk_prod_reader` and `clerk_prod`
    are production; anything else stops the run), and read the inputs.
 2. `readPrevious` and `readHistory` read last month's saved figures and
-   every saved month back to the start of last financial year, and
-   `readSettings` reads the settings sheet. `slide4` to
-   `slide9` and `renters` read this month's figures from Clerk. `figures`
-   turns them into placeholder values, chart data and the sentences.
+   every saved month from the start of last financial year to this one,
+   and `readSettings` reads the settings sheet. `slide4` to `slide9` and
+   `renters` read this month's figures from Clerk. `figures` turns them
+   into placeholder values, chart data and the sentences. If this month
+   already has a saved row and the run isn't forced, its saved figures
+   are used in place of Clerk's.
 3. `isSnapshot`: in snapshot mode, `saveSnapshotOnly` saves the month's row
    and the run ends.
 4. Otherwise `folders` finds or creates the financial year folder, and
    `alreadyMade` stops the run with the existing report's link unless it is
    forced.
-5. `saveSnapshot` saves the month's row, then the run copies the chart
+5. `saveSnapshot` saves the month's row (keeping an existing one unless
+   forced), then the run copies the chart
    spreadsheet and deck templates, fills them, and swaps in the charts.
 6. `readDeck` reads the filled deck back and `leftovers` lists any
    placeholder still in it, alongside `figures`' warnings.
@@ -34,7 +37,7 @@ Inputs, as JSON on the start trigger:
 | --- | --- | --- |
 | `month` | `YYYY-MM` or `YYYY-MM-DD` | The month just ended, in Melbourne |
 | `mode` | `report` or `snapshot` (saves the figures only, no files) | `report` |
-| `force` | `true` makes a new report, or replaces a saved row, even if one exists | `false` |
+| `force` | `true` makes a new report even if one exists, and replaces the month's saved row | `false` |
 
 ### Saved capacity
 
@@ -48,8 +51,25 @@ each saved row records where its capacity came from in `capacity_source`:
 | `spreadsheet` | Copied from CT Monthly Dash by `backfill/published_history.sql` | Nothing; re-run that file after forcing any of its months |
 
 Run each month's report in its first week so its capacity is saved as
-`calculated`. A forced run replaces the whole row, including a
-`spreadsheet` month's published figures.
+`calculated`.
+
+A month's saved row is its record: its numbers, for later months'
+reports, and under `slides_content`, everything the run filled into the
+month's Slides file (every value, sentence and chart's data). A run
+without force keeps the row and, if the month's Slides file is missing,
+makes a new one from it, so it matches the original even after Clerk's
+data has changed. A forced run recalculates the month from Clerk and
+replaces the whole row, including a `spreadsheet` month's published
+figures.
+
+A row without `slides_content` (a backfilled month, or one saved before
+it was kept) has its Slides file made from its saved numbers instead,
+with the sentences and charts worked out again around them. Slide 9's
+monthly chart and last year's day one for the forecast then come from
+Clerk. `backfill/published_history.sql` removes `slides_content` from
+the months it changes, since it would still hold the replaced figures.
+
+Slide 5's chart takes each earlier month with a saved row from that row.
 
 ## Layout
 
@@ -60,8 +80,7 @@ Run each month's report in its first week so its capacity is saved as
 - `monthly_report.sql`: the snapshot table in Retool Database. Retool keeps
   separate staging and production databases, and the table exists in both.
 - `build/generate.py`: builds the workflow import from an export.
-- `templates/`: builders for the Slides template and the chart spreadsheet
-  template.
+- `templates/`: the builder for the chart spreadsheet template.
 - `test/`: runs `setup` and `figures` against saved query results.
 
 ## Changing the workflow
@@ -185,12 +204,32 @@ stops the run.
 `blocks/setup.js` holds the templates' and settings sheet's IDs. Each tab of
 the chart template named `slideN` holds one chart, which replaces the
 `chart_sN` placeholder box on the deck; the run finds the charts by tab, so
-a template can be replaced or a chart redrawn without changing code. 
+a template can be replaced or a chart redrawn without changing code.
+
 ## Templates
 
+The deck template is edited directly in Google Slides. Each figure is a
+placeholder, its name in double braces, which `figures` fills with the
+value of the same name:
+
+- Table cells hold short codes, `tN_row_col`, mapped to their figures at
+  the end of `figures`, so long names don't wrap the cells.
+- Sentences that change with the figures, such as `s6_open_change`, are
+  whole placeholders; the rest of the text is typed in the template.
+- Slides can't set text in capitals, so the kickers are typed that way;
+  `figures` fills `AS AT` and `IN` followed by a date placeholder in
+  capitals.
+- Each chart is a borderless box holding `chart_sN`, which the run swaps
+  for the chart on the chart template's `slideN` tab, scaled to fit.
+
+The chart template is built, then fine-tuned in Sheets where openpyxl can't
+set something; carry such changes back into the builder so a rebuilt
+template keeps them:
+
 ```bash
-uv run --with python-pptx python templates/build_deck.py <live deck.pptx> <template.pptx>
 uv run --with openpyxl python templates/build_chart_template.py <template.xlsx>
 ```
 
-Upload each to `Templates/` as a Google file (Slides, Sheets).
+Upload it to `Templates/` as a Google Sheets file, and put its ID in
+`blocks/setup.js`. Each chart is sized like its box on the deck, and its
+series' colours follow the column order `figures` writes.

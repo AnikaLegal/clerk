@@ -2,8 +2,8 @@
 // environment it's in, and where files come from and go.
 
 // IDs from the Drive and Sheets URLs (see the README).
-const TEMPLATE_DECK_ID = "1uUmsaETTtTKULHUHezmQbMBDtzuUxv4rRjBM4fCFKTM";
-const TEMPLATE_CHART_SHEET_ID = "1fltxxWEKuj09iXc2L2qDEDQgaEqrLF--CUZTTW_CoOk";
+const TEMPLATE_DECK_ID = "1GQmFoDCg8zLKoJU7coGR3OMxRalZ6LhW7LeAgThFlSM";
+const TEMPLATE_CHART_SHEET_ID = "1KJ0g6O9cxFDtXQfCGtL1vLMlyg-0WNJttlemK4kvo5I";
 const SHARED_DRIVE_ID = "0ALSw4lHqZw42Uk9PVA";
 const TEST_FOLDER_ID = "159_Q-NQdHAcDNyWaWzt5xN0jpr4aYVyB";
 // "Case Team report settings" in Templates: each year's target.

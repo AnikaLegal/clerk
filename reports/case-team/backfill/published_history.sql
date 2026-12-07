@@ -7,6 +7,8 @@
 --   June 2026's renters helped shows 87, FY26/27's starting count, so that
 --   figure is removed; its capacity is kept.
 -- % of capacity used is recalculated from each month's saved open cases.
+-- Each month's slides_content is removed, since it holds the replaced
+-- figures; a Slides file remade for the month then uses its saved numbers.
 -- Run it after backfilling from July 2025, in a Retool Database query, with
 -- both environment conditions below set to the one being updated; a later
 -- backfill with force overwrites it.
@@ -35,7 +37,7 @@ removed AS (
     RETURNING month
 )
 UPDATE monthly_report r
-SET figures = (r.figures - 's8_total_helped_fy')
+SET figures = (r.figures - 's8_total_helped_fy' - 'slides_content')
         || CASE WHEN p.renters_fy IS NULL THEN '{}'::jsonb
                 ELSE jsonb_build_object('s8_total_helped_fy', p.renters_fy) END
         || jsonb_build_object(

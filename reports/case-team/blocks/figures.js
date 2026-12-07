@@ -69,11 +69,37 @@ const fromPrevious = (key, recalculated) =>
 
 const month = setup.data.month; // "YYYY-MM-01"
 const date = new Date(`${month}T00:00:00Z`);
+const monthName = date.toLocaleString("en-AU", { month: "long", timeZone: "UTC" });
+const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
 const values = {
-  month_name: date.toLocaleString("en-AU", { month: "long", timeZone: "UTC" }),
+  month_name: monthName,
+  // For "As at 30 November".
+  month_end: `${lastDay} ${monthName}`,
   report_month: date.toLocaleString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }),
 };
 const charts = {};
+
+// Saved figures for every month from the start of last financial year to
+// the report month.
+const history = Object.fromEntries(
+  toRows(readHistory.data).map((r) => [
+    String(r.month).slice(0, 7),
+    typeof r.figures === "string" ? JSON.parse(r.figures) : r.figures,
+  ]),
+);
+// The report month's own saved figures. Unless the run is forced, the Slides
+// file is filled from them, so a remade one shows what was saved rather than
+// today's data, which may have changed since.
+const saved = setup.data.force ? null : history[month.slice(0, 7)] || null;
+// Replaces a slide's figures with their saved values; call it after the
+// slide's numbers and before anything worked out from them.
+const useSaved = (prefix) => {
+  if (!saved) return;
+  for (const [key, value] of Object.entries(saved)) {
+    if (key.startsWith(prefix) && typeof value === "number") values[key] = value;
+  }
+};
+const keep = (key, recalculated) => (saved && typeof saved[key] === "number" ? saved[key] : recalculated);
 
 // Slide 4: capacity. Total capacity is the lower of lawyer and paralegal
 // capacity, since each case needs both.
@@ -84,6 +110,7 @@ values.s4_lawyers_capacity = cap("Lawyer", "capacity");
 values.s4_paralegals_users = cap("Paralegal", "users");
 values.s4_paralegals_capacity = cap("Paralegal", "capacity");
 values.s4_total_capacity = Math.min(values.s4_lawyers_capacity, values.s4_paralegals_capacity);
+useSaved("s4_");
 
 // Slide 5: submissions received.
 const s5 = toRows(slide5.data);
@@ -107,15 +134,19 @@ values.s5_total_received = s5Received;
 values.s5_total_eligible = s5Eligible;
 values.s5_total_awaiting = s5Awaiting;
 values.s5_eligible_pct = pct(s5Eligible, s5Received);
+useSaved("s5_");
 s5LastMonth = fromPrevious("s5_total_received", s5LastMonth);
-const s5Change = s5LastMonth ? Math.round((100 * (s5Received - s5LastMonth)) / s5LastMonth) : 0;
+const s5Change = s5LastMonth
+  ? Math.round((100 * (values.s5_total_received - s5LastMonth)) / s5LastMonth)
+  : 0;
 // The rest of the sentence "This month we received N submissions, ...".
 values.s5_received_change =
   s5Change === 0
     ? "the same number as last month"
-    : `which is a ${Math.abs(s5Change)}% ${s5Change < 0 ? "decrease" : "increase"} in the number of submissions received compared to last month`;
+    : `${Math.abs(s5Change)}% ${s5Change < 0 ? "fewer" : "more"} than last month`;
 // Slide 5's chart: submissions each month by type, for the 13 months to
-// this one; slide 1 gives this financial year's monthly average.
+// this one; slide 1 gives this financial year's monthly average. Months with
+// saved figures use them, and the report month uses the table's.
 const s5Monthly = toRows(slide5Monthly.data);
 unshown(s5Monthly, "Slide 5 chart");
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -123,17 +154,22 @@ const s5Months = [...Array(13).keys()].reverse().map((back) => {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - back, 1));
   return { key: d.toISOString().slice(0, 7), label: `${MONTH_LABELS[d.getUTCMonth()]} ${d.getUTCFullYear()}` };
 });
-const monthReceived = (key, topic) =>
-  n((s5Monthly.find((r) => r.month === key && r.topic === topic) || {}).received);
+const monthReceived = (key) => {
+  const figures = key === month.slice(0, 7) ? values : history[key] || {};
+  const kept = TOPICS.map(([, topicKey]) => figures[`s5_${topicKey}_received`]);
+  return kept.every((v) => typeof v === "number")
+    ? kept
+    : TOPICS.map(([topic]) => n((s5Monthly.find((r) => r.month === key && r.topic === topic) || {}).received));
+};
 charts.slide5 = [
   ["Month", ...TOPICS.map(([, , label]) => label)],
-  ...s5Months.map(({ key, label }) => [label, ...TOPICS.map(([topic]) => monthReceived(key, topic))]),
+  ...s5Months.map(({ key, label }) => [label, ...monthReceived(key)]),
 ];
 const fyMonths = s5Months.slice(-(((date.getUTCMonth() + 6) % 12) + 1));
 values.s1_submissions_avg = Math.round(
-  fyMonths.reduce((t, { key }) => t + TOPICS.reduce((u, [topic]) => u + monthReceived(key, topic), 0), 0) /
-    fyMonths.length,
+  fyMonths.reduce((t, { key }) => t + monthReceived(key).reduce((u, v) => u + v, 0), 0) / fyMonths.length,
 );
+useSaved("s1_");
 
 // Slide 6: cases open at month end, by stage and topic.
 const s6 = toRows(slide6.data);
@@ -158,23 +194,25 @@ for (const [topic, topicKey] of TOPICS) {
   values[`s6_total_${topicKey}`] = STAGES.reduce((t, [stage]) => t + s6Cell(stage, topic), 0);
 }
 values.s6_total_total = s6Total;
+// Each topic's share of open cases, for the donut's legend.
+for (const [, topicKey] of TOPICS) {
+  values[`s6_${topicKey}_share_pct`] = pct(values[`s6_total_${topicKey}`], s6Total);
+}
+// Cases open at month end, including cases still awaiting assignment, as a
+// % of total capacity: 100 is at capacity.
+values.s6_capacity_pct = values.s4_total_capacity ? Math.round((100 * s6Total) / values.s4_total_capacity) : 0;
+useSaved("s6_");
 const s6LastTotal = fromPrevious(
   "s6_total_total",
   sumBy(s6Last.filter((r) => SHOWN.has(r.topic)), "open_cases"),
 );
-const s6Diff = s6Total - s6LastTotal;
+const s6Diff = values.s6_total_total - s6LastTotal;
 const s6DiffPct = s6LastTotal ? Math.round((100 * Math.abs(s6Diff)) / s6LastTotal) : 0;
 values.s6_open_change =
   s6Diff === 0
-    ? "There has been no change in the number of cases open compared to last month."
-    : `There has been ${s6Diff > 0 ? "an increase" : "a decrease"} of ${Math.abs(s6Diff)} cases open compared to last month, which is a ${s6DiffPct}% ${s6Diff > 0 ? "increase" : "decrease"}.`;
-// Cases open at month end against total capacity, including cases still
-// awaiting assignment.
-const s6Load = values.s4_total_capacity
-  ? Math.round((100 * s6Total) / values.s4_total_capacity) - 100
-  : 0;
-// Open cases as a % of capacity, for slide 3's trend: 100 is at capacity.
-values.s6_capacity_pct = values.s4_total_capacity ? Math.round((100 * s6Total) / values.s4_total_capacity) : 0;
+    ? "We have the same number of cases open as last month."
+    : `We have ${Math.abs(s6Diff)} ${s6Diff > 0 ? "more" : "fewer"} cases open than last month, a ${s6DiffPct}% ${s6Diff > 0 ? "increase" : "decrease"}.`;
+const s6Load = values.s4_total_capacity ? values.s6_capacity_pct - 100 : 0;
 values.s6_capacity_position =
   s6Load === 0 ? "at capacity" : `${Math.abs(s6Load)}% ${s6Load > 0 ? "over" : "under"} capacity`;
 charts.slide6 = [
@@ -202,22 +240,28 @@ for (const [topic, key] of TOPICS) {
 values.s7_total_closed = s7Closed;
 values.s7_total_legal_services = s7Services;
 values.s7_legal_services_pct = pct(s7Services, s7Closed);
+// Each topic's share of closed cases, for the donut's legend.
+for (const [, key] of TOPICS) {
+  values[`s7_${key}_share_pct`] = pct(values[`s7_${key}_closed`], s7Closed);
+}
+useSaved("s7_");
 const s7LastShown = s7Last.filter((r) => SHOWN.has(r.topic));
 const s7LastClosed = fromPrevious("s7_total_closed", sumBy(s7LastShown, "closed"));
 const s7LastPct = fromPrevious(
   "s7_legal_services_pct",
   pct(sumBy(s7LastShown, "closed_with_legal_services"), sumBy(s7LastShown, "closed")),
 );
-const s7Diff = s7Closed - s7LastClosed;
+const s7Diff = values.s7_total_closed - s7LastClosed;
 // The rest of the sentence "This month, we closed N cases, ...".
 values.s7_closed_change =
   s7Diff === 0
-    ? "the same number as the previous month"
-    : `${Math.abs(s7Diff)} ${s7Diff > 0 ? "more" : "fewer"} than the previous month`;
+    ? "the same number as last month"
+    : `${Math.abs(s7Diff)} ${s7Diff > 0 ? "more" : "fewer"} than last month`;
+// The rest of the sentence "N% of cases were closed with legal services, ...".
 values.s7_legal_services_change =
   values.s7_legal_services_pct === s7LastPct
-    ? `This is the same as the previous month, in which ${s7LastPct}% of cases were closed with legal services provided.`
-    : `This is ${values.s7_legal_services_pct > s7LastPct ? "an increase" : "a decrease"} from the previous month, in which ${s7LastPct}% of cases were closed with legal services provided.`;
+    ? "the same as last month"
+    : `${values.s7_legal_services_pct > s7LastPct ? "up" : "down"} from ${s7LastPct}% last month`;
 charts.slide7 = [
   ["Topic", "Closed cases"],
   ...TOPICS.map(([, key, label]) => [label, values[`s7_${key}_closed`]]),
@@ -257,16 +301,17 @@ values.s8_total_helped_fy = n(rentersTotal("this", fyMonth).renters);
 values.s8_legal_problems_fy = n(rentersTotal("this", fyMonth).legal_problems);
 values.s8_open_cases = s8Open;
 values.s8_progression_pct = pct(s8Progressed, s8Open);
+useSaved("s8_");
 const s8LastProgressed = fromPrevious(
   "s8_total_progressed",
   sumBy(s8Rows("last").filter((r) => SHOWN.has(r.topic)), "progressed"),
 );
-const s8Diff = s8Progressed - s8LastProgressed;
+const s8Diff = values.s8_total_progressed - s8LastProgressed;
 // The rest of the sentence "This month, N cases progressed, ...".
 values.s8_progressed_change =
   s8Diff === 0
-    ? "the same number as the previous month"
-    : `${Math.abs(s8Diff)} ${s8Diff > 0 ? "more" : "fewer"} than the previous month`;
+    ? "the same number as last month"
+    : `${Math.abs(s8Diff)} ${s8Diff > 0 ? "more" : "fewer"} than last month`;
 
 // Slide 9: legal services by financial year quarter, under the CLCA
 // counting rules. Quarters still to come show blank.
@@ -296,6 +341,7 @@ values.s9_ongoing_total = s9Totals.ongoing;
 values.s9_total_total = s9Totals.all;
 values.s9_excluding_referrals_total = s9Totals.excluding_referrals;
 values.s9_ongoing_still_open = s9Cell("STILL_OPEN", 0, "services");
+useSaved("s9_");
 // Slide 9's chart: services excluding referrals each month this year, by
 // type, with Clerk's display names; months still to come are blank.
 const SERVICE_TYPES = [
@@ -325,12 +371,6 @@ charts.slide9 = [
 // earlier reports showed. A year with some saved months leaves the others
 // out rather than recalculate them, since recalculated counts run higher
 // than reported ones; a year with none saved is recalculated.
-const history = Object.fromEntries(
-  toRows(readHistory.data).map((r) => [
-    String(r.month).slice(0, 7),
-    typeof r.figures === "string" ? JSON.parse(r.figures) : r.figures,
-  ]),
-);
 const fyStartYear = Number(setup.data.lastFyStart.slice(0, 4)) + 1;
 const monthKey = (startYear, k) => {
   const m = ((k + 5) % 12) + 1;
@@ -351,7 +391,7 @@ const actual = MONTHS.map((_, i) => (i + 1 < fyMonth ? thisYear[i] : i + 1 === f
 const lastYear = helpedByMonth("last");
 // Day one: renters whose ticked cases were carried over from the year
 // before, so already count when the year starts.
-const dayOne = n(rentersTotal("this", 0).renters);
+const dayOne = keep("s10_day_one", n(rentersTotal("this", 0).renters));
 const lastDayOne = n(rentersTotal("last", 0).renters);
 // Renters added each month last year, where it and the month before are known.
 const lastYearMonthly = lastYear
@@ -405,21 +445,17 @@ const targetFor = (label) => {
 const warnings = [];
 const thisYearTarget = targetFor(fyLabel);
 const lastYearTarget = targetFor(lastFyLabel);
-const target = thisYearTarget ?? lastYearTarget;
+const target = keep("s10_target", thisYearTarget ?? lastYearTarget);
+// The deck says the board has set this year's target, so without one the
+// reviewer has to reword slides 1 and 10.
 if (thisYearTarget === null) {
   warnings.push(
     lastYearTarget === null
-      ? `No target for ${fyLabel} or ${lastFyLabel} in the settings sheet, so the forecast has no Target line.`
-      : `No target for ${fyLabel} in the settings sheet, so the forecast uses ${lastFyLabel}'s ${lastYearTarget}.`,
+      ? `No target for ${fyLabel} or ${lastFyLabel} in the settings sheet, so the forecast has no Target line; edit the target sentences on slides 1 and 10.`
+      : `No target for ${fyLabel} in the settings sheet, so the forecast uses ${lastFyLabel}'s ${lastYearTarget}; slides 1 and 10 present it as this year's target, so edit them.`,
   );
 }
 values.s10_target = target ?? "";
-values.s10_target_basis =
-  thisYearTarget !== null
-    ? `The board's target is to help ${target} renters this year.`
-    : target !== null
-      ? `A target hasn't been set for ${fyLabel} yet, so this uses ${lastFyLabel}'s target of ${target} renters.`
-      : `A target hasn't been set for ${fyLabel} yet.`;
 // The Target line rises evenly from day one to the target in June.
 const targetAt = (k) => Math.round(dayOne + ((target - dayOne) * k) / 12);
 if (target === null) {
@@ -431,19 +467,21 @@ if (target === null) {
       ? "We are exactly on our target for this point in the year."
       : `We are ${Math.abs(behind)} renters ${behind > 0 ? "behind" : "ahead of"} our target for this point in the year.`;
 }
-values.s10_fy_label = fyLabel;
+// For "Forecasting renters helped to June 2027".
+values.s10_fy_end_year = fyStartYear + 1;
 // Rounded down to a multiple of 10, for "on track to help over N renters".
 values.s10_on_track = Math.floor(values.s10_projected / 10) * 10;
+// Columns in the legend's order, which the chart template's colours follow.
 charts.slide10 = [
-  ["Month", "Actual", "Target", "Projected", "Ambitious", "Conservative", "Average progression"],
+  ["Month", "Actual", "Target", "Projected", "Average", "Ambitious", "Conservative"],
   ...MONTHS.map((label, i) => [
     label,
     actual[i] ?? "",
     target === null ? "" : targetAt(i + 1),
     lines.projected[i] ?? "",
+    lines.average_progression[i] ?? "",
     lines.ambitious[i] ?? "",
     lines.conservative[i] ?? "",
-    lines.average_progression[i] ?? "",
   ]),
 ];
 
@@ -465,12 +503,13 @@ const trend = (columns) => [
     ...columns.map(([, key]) => (typeof figures[key] === "number" ? figures[key] : "")),
   ]),
 ];
+// Columns in the legend's order, which the chart template's colours follow.
 charts.slide2 = trend([
-  ["Case capacity", "s4_total_capacity"],
-  ["Awaiting assignment", "s5_total_awaiting"],
-  ["Closed", "s7_total_closed"],
-  ["Progressed", "s8_total_progressed"],
   ["Renters helped this FY", "s8_total_helped_fy"],
+  ["Case capacity", "s4_total_capacity"],
+  ["Progressed", "s8_total_progressed"],
+  ["Closed", "s7_total_closed"],
+  ["Awaiting assignment", "s5_total_awaiting"],
 ]);
 charts.slide3 = trend([
   ["% of capacity used", "s6_capacity_pct"],
@@ -484,15 +523,22 @@ if (missingMonths.length) {
 }
 for (const warning of warnings) console.log(`Warning: ${warning}`);
 
-// Table cells in the template hold short placeholders, tN_row_col (as laid
-// out by templates/build_deck.py), so long figure names don't wrap them.
+// A row's slides_content holds everything the run filled into the month's
+// Slides file: every value, sentence and chart's data. Remade without force,
+// a missing Slides file is filled from it exactly. Rows saved without it use
+// their saved numbers, as above.
+const slidesContent = saved && saved.slides_content ? saved.slides_content : { values, charts };
+const monthFrom = saved ? (saved.slides_content ? "saved slides content" : "saved figures") : "recalculated";
+
+// Table cells in the template hold short placeholders, tN_row_col, so long
+// figure names don't wrap them.
 // Each maps to its figure here; they aren't figures themselves, so they
 // stay out of the snapshot.
 const cells = {};
 const table = (name, rows, cols, key) =>
   rows.forEach((row, r) => cols.forEach((col, c) => {
     const k = key(row, col);
-    if (k) cells[`${name}_${r + 1}_${c + 1}`] = values[k];
+    if (k) cells[`${name}_${r + 1}_${c + 1}`] = slidesContent.values[k];
   }));
 const TOPIC_KEYS = TOPICS.map(([, key]) => key);
 table("t4", ["lawyers", "paralegals", "total"], ["users", "capacity"], (row, col) =>
@@ -500,47 +546,68 @@ table("t4", ["lawyers", "paralegals", "total"], ["users", "capacity"], (row, col
 table("t5", [...TOPIC_KEYS, "total"], ["received", "eligible", "awaiting"], (row, col) => `s5_${row}_${col}`);
 table("t6", ["total", ...STAGES.map(([, key]) => key)], [...TOPIC_KEYS, "total"], (row, col) => `s6_${row}_${col}`);
 table("t7", [...TOPIC_KEYS, "total"], ["closed", "legal_services"], (row, col) => `s7_${row}_${col}`);
+// Slide 7's % column; the total row's figure is s7_legal_services_pct.
+TOPIC_KEYS.concat("total").forEach((key, r) => {
+  cells[`t7_${r + 1}_3`] = `${slidesContent.values[key === "total" ? "s7_legal_services_pct" : `s7_${key}_legal_services_pct`]}%`;
+});
 table("t8a", [...TOPIC_KEYS, "total"], ["progressed"], (row, col) => `s8_${row}_${col}`);
 table("t8b", [...TOPIC_KEYS, "total"], ["helped"], (row, col) => `s8_${row}_${col}`);
 table("t9", ["discrete", "ongoing", "total", "excluding_referrals"], ["q1", "q2", "q3", "q4", "total"], (row, col) => `s9_${row}_${col}`);
-// The This FY table has one column, with no label column before it, and
-// the still-open table one row, so their codes count from 0.
-TOPIC_KEYS.concat("total").forEach((key, r) => { cells[`t8c_${r + 1}_0`] = values[`s8_${key}_helped_fy`]; });
-cells.t9b_0_1 = values.s9_ongoing_still_open;
+// Slide 8's This FY column keeps the codes of the separate one-column table
+// it replaced, which count from 0.
+TOPIC_KEYS.concat("total").forEach((key, r) => { cells[`t8c_${r + 1}_0`] = slidesContent.values[`s8_${key}_helped_fy`]; });
+// Slide 8's renters helped columns total their topic rows, which count a
+// renter helped with two topics twice, as the note under the table says.
+// The slide's sentences use the distinct counts, s8_total_helped and
+// s8_total_helped_fy.
+const topicSum = (suffix) => TOPIC_KEYS.reduce((t, key) => t + n(slidesContent.values[`s8_${key}_${suffix}`]), 0);
+cells[`t8b_${TOPIC_KEYS.length + 1}_1`] = topicSum("helped");
+cells[`t8c_${TOPIC_KEYS.length + 1}_0`] = topicSum("helped_fy");
 
 // One replaceAllText request per placeholder: the name in double braces.
 // The braces are built from single characters because Retool's editor reads
 // a literal double brace as its own template syntax.
 const placeholder = (name) => "{" + "{" + name + "}" + "}";
-const textRequests = Object.entries({ ...values, ...cells }).map(([key, value]) => ({
-  replaceAllText: {
-    containsText: { text: placeholder(key), matchCase: true },
-    replaceText: String(value),
-  },
-}));
+const replace = (text, value) => ({
+  replaceAllText: { containsText: { text, matchCase: true }, replaceText: String(value) },
+});
+// Slides can't set text in capitals, so the kickers are typed that way and
+// their dates are filled in capitals first; the same names in body text
+// are left for the requests after.
+const kickerRequests = [
+  replace(`AS AT ${placeholder("month_end")}`, `AS AT ${slidesContent.values.month_end.toUpperCase()}`),
+  replace(`IN ${placeholder("month_name")}`, `IN ${slidesContent.values.month_name.toUpperCase()}`),
+];
+const textRequests = [
+  ...kickerRequests,
+  ...Object.entries({ ...slidesContent.values, ...cells }).map(([key, value]) => replace(placeholder(key), value)),
+];
 
-// The snapshot row: every number the report shows, by placeholder name.
-// Sentences are left out; they are rebuilt from the numbers.
-const snapshotFigures = Object.fromEntries(
-  Object.entries(values).filter(([, value]) => typeof value === "number"),
-);
+// The snapshot row: every number the report shows, by placeholder name, for
+// later months' reports, and the Slides file's content, for remaking it.
+const snapshotFigures = {
+  ...Object.fromEntries(Object.entries(slidesContent.values).filter(([, value]) => typeof value === "number")),
+  slides_content: slidesContent,
+};
 
-const deckName = `CT Monthly Report - ${values.report_month}`;
+const deckName = `CT Monthly Report - ${slidesContent.values.report_month}`;
 // Workflow logs show only what blocks print.
+console.log(`This month's figures from: ${monthFrom}`);
 console.log(`Last month's figures from: ${previous ? "the saved row" : "recalculating"}`);
-console.log(JSON.stringify(values, null, 2));
+console.log(JSON.stringify(slidesContent.values, null, 2));
 return {
-  values,
+  values: slidesContent.values,
   snapshot: {
     figures: snapshotFigures,
     // "current": today's capacity saved for a past month, to be replaced
     // with the month's own figure.
     capacitySource: setup.data.isMonthsCapacity ? "calculated" : "current",
   },
+  monthFrom,
   lastMonthFrom: previous ? "snapshot" : "recalculated",
   // Problems someone should fix, for the run's Slack post.
   warnings,
-  charts,
+  charts: slidesContent.charts,
   textRequests,
   deckName,
   chartSheetName: `${deckName} - chart data`,
