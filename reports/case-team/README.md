@@ -58,9 +58,11 @@ reports, and under `slides_content`, everything the run filled into the
 month's Slides file (every value, sentence and chart's data). A run
 without force keeps the row and, if the month's Slides file is missing,
 makes a new one from it, so it matches the original even after Clerk's
-data has changed. A forced run recalculates the month from Clerk and
-replaces the whole row, including a `spreadsheet` month's published
-figures.
+data has changed. If the template has changed since, a value the saved
+content lacks is worked out from the month's saved numbers, and a chart
+whose column names have changed is rebuilt from them. A forced run
+recalculates the month from Clerk and replaces the whole row, including
+a `spreadsheet` month's published figures.
 
 A row without `slides_content` (a backfilled month, or one saved before
 it was kept) has its Slides file made from its saved numbers instead,

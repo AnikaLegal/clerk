@@ -536,9 +536,23 @@ for (const warning of warnings) console.log(`Warning: ${warning}`);
 
 // A row's slides_content holds everything the run filled into the month's
 // Slides file: every value, sentence and chart's data. Remade without force,
-// a missing Slides file is filled from it exactly. Rows saved without it use
-// their saved numbers, as above.
-const slidesContent = saved && saved.slides_content ? saved.slides_content : { values, charts };
+// a missing Slides file keeps all of it. A value the template has gained
+// since comes from the month's saved numbers, and a chart whose columns have
+// changed is rebuilt from them. Rows saved without it use their saved
+// numbers, as above.
+const savedContent = saved && saved.slides_content;
+const sameColumns = (a, b) => Boolean(a) && JSON.stringify(a[0]) === JSON.stringify(b[0]);
+const slidesContent = savedContent
+  ? {
+      values: { ...values, ...savedContent.values },
+      charts: Object.fromEntries(
+        Object.entries(charts).map(([key, chart]) => [
+          key,
+          sameColumns(savedContent.charts && savedContent.charts[key], chart) ? savedContent.charts[key] : chart,
+        ]),
+      ),
+    }
+  : { values, charts };
 const monthFrom = saved ? (saved.slides_content ? "saved slides content" : "saved figures") : "recalculated";
 
 // Table cells in the template hold short placeholders, tN_row_col, so long
@@ -598,7 +612,8 @@ const textRequests = [
 // later months' reports, and the Slides file's content, for remaking it.
 const snapshotFigures = {
   ...Object.fromEntries(Object.entries(slidesContent.values).filter(([, value]) => typeof value === "number")),
-  slides_content: slidesContent,
+  // A month remade from its saved content keeps that record as it was.
+  slides_content: savedContent || slidesContent,
 };
 
 const deckName = `CT Monthly Report - ${slidesContent.values.report_month}`;

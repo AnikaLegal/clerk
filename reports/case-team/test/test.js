@@ -225,17 +225,28 @@ assert.equal(forced.monthFrom, "recalculated");
 assert.equal(forced.values.s5_total_received, fresh.values.s5_total_received);
 assert.deepEqual(forced.charts.slide5[12], ["Aug 2026", 40, 15, 5]);
 
-// A row saved with slides_content: without force, it is used exactly.
+// A row saved with slides_content: without force, its values and charts
+// are used as saved.
+const savedSlide9 = [fresh.charts.slide9[0], ["Saved"]];
 const withDeck = {
   ...fresh.snapshot.figures,
-  slides_content: { values: { ...fresh.values, s6_open_change: "Saved sentence." }, charts: { ...fresh.charts, slide9: [["Saved"]] } },
+  slides_content: { values: { ...fresh.values, s6_open_change: "Saved sentence." }, charts: { ...fresh.charts, slide9: savedSlide9 } },
 };
 const repeated = run("2026-09-01", null, [{ month: "2026-09-01", figures: withDeck }]);
 assert.equal(repeated.monthFrom, "saved slides content");
 assert.equal(repeated.values.s6_open_change, "Saved sentence.");
-assert.deepEqual(repeated.charts.slide9, [["Saved"]]);
+assert.deepEqual(repeated.charts.slide9, savedSlide9);
 assert.ok(repeated.textRequests.some((t) => t.replaceAllText.replaceText === "Saved sentence."));
 assert.deepEqual(repeated.snapshot.figures.slides_content, withDeck.slides_content);
+// Content saved before a template change: a value it lacks is worked out,
+// and a chart whose columns have changed is rebuilt, from the saved figures.
+const { s4_capacity_change: _, ...olderValues } = withDeck.slides_content.values;
+const olderSlide2 = fresh.charts.slide2.map((row, i) => (i ? [row[0], 999, ...row.slice(2)] : ["Month", "Old column", ...row.slice(2)]));
+const older = run("2026-09-01", null, [{ month: "2026-09-01", figures: { ...withDeck, slides_content: { values: olderValues, charts: { ...withDeck.slides_content.charts, slide2: olderSlide2 } } } }]);
+for (const [key, value] of Object.entries(olderValues)) assert.equal(older.values[key], value, key);
+assert.equal(older.values.s4_capacity_change, fresh.values.s4_capacity_change);
+assert.deepEqual(older.charts.slide2, fresh.charts.slide2);
+assert.deepEqual(older.charts.slide9, savedSlide9);
 const reforced = run("2026-09-01", null, [{ month: "2026-09-01", figures: withDeck }], [], { force: true });
 assert.equal(reforced.monthFrom, "recalculated");
 assert.equal(reforced.values.s6_open_change, fresh.values.s6_open_change);
