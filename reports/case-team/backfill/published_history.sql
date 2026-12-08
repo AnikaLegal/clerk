@@ -2,10 +2,10 @@
 -- financial year with the figures CT Monthly Dash published (its Analysis
 -- tab), since Clerk keeps no past capacity and the undated "provided legal
 -- services" tick makes recalculated renters higher than what was reported.
+-- June 2026's renters helped comes from the "Forecasting People Helped"
+-- workbook instead, since the Analysis tab shows FY26/27's starting count.
 -- A month without a published figure is left out rather than estimated:
---   October 2025 isn't in the Analysis tab, so its row is deleted.
---   June 2026's renters helped shows 87, FY26/27's starting count, so that
---   figure is removed; its capacity is kept.
+-- October 2025 isn't in the Analysis tab, so its row is deleted.
 -- % of capacity used is recalculated from each month's saved open cases.
 -- Each month's slides_content is removed, since it holds the replaced
 -- figures; a Slides file remade for the month then uses its saved numbers.
@@ -24,7 +24,7 @@ WITH published (month, capacity, renters_fy) AS (
         (DATE '2026-03-01', 145, 316),
         (DATE '2026-04-01', 135, 353),
         (DATE '2026-05-01', 101, 381),
-        (DATE '2026-06-01', 101, NULL),
+        (DATE '2026-06-01', 101, 421),
         (DATE '2026-07-01', 145, 108),
         (DATE '2026-08-01', 157, 155),
         (DATE '2026-09-01', 113, 197),
@@ -37,10 +37,9 @@ removed AS (
     RETURNING month
 )
 UPDATE monthly_report r
-SET figures = (r.figures - 's8_total_helped_fy' - 'slides_content')
-        || CASE WHEN p.renters_fy IS NULL THEN '{}'::jsonb
-                ELSE jsonb_build_object('s8_total_helped_fy', p.renters_fy) END
+SET figures = (r.figures - 'slides_content')
         || jsonb_build_object(
+            's8_total_helped_fy', p.renters_fy,
             's4_total_capacity', p.capacity,
             's6_capacity_pct', round(100.0 * (r.figures->>'s6_total_total')::numeric / p.capacity)::int
         ),

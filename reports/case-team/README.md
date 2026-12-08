@@ -124,7 +124,7 @@ makes recalculated renters helped higher than what was reported, so
 published figures for July 2025 to October 2026, recalculates % of capacity
 used, and marks those months `spreadsheet`. A month without a usable
 published figure is left out rather than estimated: it deletes October 2025's
-row and June 2026's renters helped (see the file). Slide 10's forecast skips
+row (see the file). Slide 10's forecast skips
 months left out like this, and joins its Actual line across them. Backfill
 from July 2025 first, so every other month of last year has a row. Run it in
 a Retool Database query in each environment after backfilling (it names the
