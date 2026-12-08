@@ -111,6 +111,17 @@ values.s4_paralegals_users = cap("Paralegal", "users");
 values.s4_paralegals_capacity = cap("Paralegal", "capacity");
 values.s4_total_capacity = Math.min(values.s4_lawyers_capacity, values.s4_paralegals_capacity);
 useSaved("s4_");
+// The end of the sentence "Our case capacity at the end of the month was
+// N...". Clerk keeps no past capacity, so without last month's saved row the
+// comparison is left out.
+const s4LastCapacity = fromPrevious("s4_total_capacity", null);
+const s4Diff = s4LastCapacity === null ? null : values.s4_total_capacity - s4LastCapacity;
+values.s4_capacity_change =
+  s4Diff === null
+    ? ""
+    : s4Diff === 0
+      ? ", the same as last month"
+      : `, ${s4Diff > 0 ? "up" : "down"} ${Math.abs(s4Diff)} from last month`;
 
 // Slide 5: submissions received.
 const s5 = toRows(slide5.data);
@@ -505,7 +516,7 @@ const trend = (columns) => [
 ];
 // Columns in the legend's order, which the chart template's colours follow.
 charts.slide2 = trend([
-  ["Renters helped this FY", "s8_total_helped_fy"],
+  ["Submissions received", "s5_total_received"],
   ["Case capacity", "s4_total_capacity"],
   ["Progressed", "s8_total_progressed"],
   ["Closed", "s7_total_closed"],

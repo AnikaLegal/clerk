@@ -49,6 +49,12 @@ assert.throws(() => setupBlock({ data: [{ current_user: "someone" }] }, { data: 
 // February 2026, last month recalculated.
 const f = run("2026-02-01").values;
 assert.equal(f.s5_total_received, 56);
+// Capacity is compared with last month only when last month's row saved it.
+assert.equal(f.s4_capacity_change, "");
+const capacityAfter = (last) => run("2026-02-01", { s4_total_capacity: last }).values.s4_capacity_change;
+assert.equal(capacityAfter(f.s4_total_capacity), ", the same as last month");
+assert.equal(capacityAfter(f.s4_total_capacity - 5), ", up 5 from last month");
+assert.equal(capacityAfter(f.s4_total_capacity + 3), ", down 3 from last month");
 assert.equal(f.s5_total_eligible, 45);
 assert.equal(f.s5_total_awaiting, 23);
 assert.equal(f.s6_total_total, 115);
@@ -127,7 +133,7 @@ const tr = run("2026-09-01", null, [{ month: "2026-08-01", figures: { s4_total_c
 assert.equal(tr.charts.slide2.length, 14);
 assert.deepEqual(tr.charts.slide2[1], ["Sep 2025", "", "", "", "", ""]);
 assert.deepEqual(tr.charts.slide2[12].slice(0, 3), ["Aug 2026", "", 150]);
-assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", 207, tr.values.s4_total_capacity, 129, tr.values.s7_total_closed, 6]);
+assert.deepEqual(tr.charts.slide2[13], ["Sep 2026", tr.values.s5_total_received, tr.values.s4_total_capacity, 129, tr.values.s7_total_closed, 6]);
 assert.deepEqual(tr.charts.slide3[12].slice(0, 2), ["Aug 2026", 90]);
 assert.ok(tr.warnings.some((w) => w.startsWith("No saved figures for Sep 2025,")));
 // Table cells use short codes for their figures, kept out of the snapshot.
@@ -210,7 +216,7 @@ assert.equal(remade.values.s5_total_eligible, fresh.values.s5_total_eligible);
 assert.equal(remade.values.s6_capacity_position, "10% under capacity");
 assert.deepEqual(remade.charts.slide5[12], ["Aug 2026", 40, 15, 5]);
 assert.deepEqual(remade.charts.slide5[13], ["Sep 2026", 30, 20, 10]);
-assert.deepEqual(remade.charts.slide2[13].slice(0, 3), ["Sep 2026", 210, 200]);
+assert.deepEqual(remade.charts.slide2[13].slice(0, 3), ["Sep 2026", 60, 200]);
 assert.equal(remade.charts.slide10[3][1], 210);
 assert.equal(remade.values.s10_target_position, "We are 35 renters ahead of our target for this point in the year.");
 // Forced, the month is recalculated; earlier saved months still count.

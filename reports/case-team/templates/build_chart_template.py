@@ -108,17 +108,17 @@ MONTHS_13 = ["Nov 2025", "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", "Apr 20
 FY_MONTHS = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"]
 
 # Slide 2: 13 months of figures, one line each.
-s2_rows = [[194, 98, 67, 34, 9], [229, 97, 88, 55, 10], [251, 86, 84, 48, 8], [283, 82, 78, 42, 23],
-           [317, 145, 118, 69, 6], [354, 135, 112, 66, 4], [382, 101, 112, 64, 5], ["", 101, 114, 64, 11],
-           [108, 145, 117, 68, 6], [155, 157, 112, 48, 4], [207, 113, 129, 82, 6], [236, 132, 114, 69, 5],
-           [231, 148, 69, 42, 10]]
-s2 = sheet("slide2", [["Month", "Renters helped this FY", "Case capacity", "Progressed", "Closed", "Awaiting assignment"]]
+s2_rows = [[57, 98, 67, 34, 9], [43, 97, 88, 55, 10], [59, 86, 84, 48, 8], [56, 82, 78, 42, 23],
+           [68, 145, 118, 69, 6], [55, 135, 112, 66, 4], [60, 101, 112, 64, 5], [73, 101, 114, 64, 11],
+           [72, 145, 117, 68, 6], [64, 157, 112, 48, 4], [61, 113, 129, 82, 6], [68, 132, 114, 69, 5],
+           [46, 148, 69, 42, 10]]
+s2 = sheet("slide2", [["Month", "Submissions received", "Case capacity", "Progressed", "Closed", "Awaiting assignment"]]
            + [[m] + r for m, r in zip(MONTHS_13, s2_rows)], first=True)
 trend2 = LineChart()
 trend2.add_data(Reference(s2, min_col=2, max_col=6, min_row=1, max_row=14), titles_from_data=True)
 trend2.set_categories(Reference(s2, min_col=1, min_row=2, max_row=14))
 lines(trend2, [(CORAL, 3.5), (NAVY, 2.5), (BLUE, 2.5), (YELLOW, 3), (SLATE, 2.5)])
-axes(trend2, major=100, minor=50)
+axes(trend2, major=50, minor=25)
 legend_top(trend2)
 size(trend2, 521, 390)
 s2.add_chart(trend2, "I2")
@@ -134,7 +134,6 @@ trend3.add_data(Reference(s3, min_col=2, max_col=5, min_row=1, max_row=14), titl
 trend3.set_categories(Reference(s3, min_col=1, min_row=2, max_row=14))
 lines(trend3, [(NAVY, 3), (BLUE, 2.5), (YELLOW, 3), (CORAL, 2.5)])
 axes(trend3, major=50, minor=25, number_format='0"%"')
-trend3.y_axis.scaling.max = 150
 legend_top(trend3)
 size(trend3, 521, 390)
 s3.add_chart(trend3, "I2")
