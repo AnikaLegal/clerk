@@ -4,7 +4,8 @@ Every block's code comes from blocks/, by block name. A block the export
 lacks is cloned from a similar one, so its settings keep the shape Retool
 exported; the connections between blocks are then rebuilt from FLOW below.
 Settings that live only in Retool (the Drive, Slides and Sheets blocks, the
-findFolder and createFolder functions) are kept as exported.
+findFolder, createFolder, slackReport and slackAlert functions, and which
+block is the global error handler) are kept as exported.
 
 Usage: generate.py <export.json> <out.json>
 """
@@ -47,6 +48,7 @@ CLONE_FROM = {
     "writeChart10": "writeChart6",
     "snapshotSaved": "existingLink",
     "isSnapshot": "alreadyMade",
+    "postReport": "existingLink",
 }
 
 # Run order. Each path is a chain; a path that starts at a branch names the
@@ -57,8 +59,11 @@ REPORT_PATH = ("isSnapshot", 1, ["folders", "findExisting", "alreadyMade"])
 EXISTS_PATH = ("alreadyMade", 0, ["existingLink"])
 MAKE_PATH = ("alreadyMade", 1, [
     "saveSnapshot", "snapshotSaved", "copyChartSheet", "writeChart", "writeChart6", "writeChart7",
-    "writeChart2", "writeChart3", "writeChart9", "writeChart10", "readCharts", "copyDeck", "fillText", "chartRequests", "fillCharts", "readDeck", "leftovers",
+    "writeChart2", "writeChart3", "writeChart9", "writeChart10", "readCharts", "copyDeck", "fillText", "chartRequests", "fillCharts", "readDeck", "leftovers", "postReport",
 ])
+# Blocks outside the run order: Retool runs the global error handler when
+# any block fails. It must exist in the export, set up as the README says.
+HANDLERS = ["failureAlert"]
 BRANCHES = {
     "isSnapshot": 'setup.data.mode === "snapshot"',
     "alreadyMade": "findExisting.data.files.length > 0 && setup.data.force !== true",
@@ -151,7 +156,7 @@ BRANCH_PORTS = {
 ports = {name: set_branch(name, statement) for name, statement in BRANCHES.items()}
 
 
-missing = [name for name in MAIN + [n for path in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH) for n in path[2]] if name not in blocks]
+missing = [name for name in MAIN + HANDLERS + [n for path in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH) for n in path[2]] if name not in blocks]
 assert not missing, f"set up in Retool first (see the README): {missing}"
 
 
@@ -179,8 +184,12 @@ for branch, _, names in (SNAPSHOT_PATH, EXISTS_PATH):
     for i, name in enumerate(names):
         blocks[name]["left"] = blocks[branch]["left"] + (i + 1) * STEP
         blocks[name]["top"] = 48 + ROW
+for i, name in enumerate(HANDLERS):
+    blocks[name]["incomingOnSuccessEdges"] = []
+    blocks[name].pop("incomingPorts", None)
+    blocks[name]["left"], blocks[name]["top"] = 48 + i * STEP, 48 + ROW
 
-order = MAIN + SNAPSHOT_PATH[2] + REPORT_PATH[2] + EXISTS_PATH[2] + MAKE_PATH[2]
+order = MAIN + SNAPSHOT_PATH[2] + REPORT_PATH[2] + EXISTS_PATH[2] + MAKE_PATH[2] + HANDLERS
 functions = [b["pluginId"] for b in export["blockData"] if b["blockType"] == "function"]
 unplaced = set(blocks) - set(order) - set(functions)
 assert not unplaced, f"blocks not in the flow: {sorted(unplaced)}"
@@ -202,3 +211,4 @@ assert decode(export["templateData"]) == template
 print(" > ".join(MAIN))
 for branch, way, names in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH):
     print(f"  {branch} {'true' if way == 0 else 'else'}: " + " > ".join(names))
+print("  on error: " + ", ".join(HANDLERS))

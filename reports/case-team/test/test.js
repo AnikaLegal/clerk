@@ -293,4 +293,37 @@ assert.equal(months[4].month, "2026-01");
 assert.throws(() => quiet(() => monthsBlock({ data: { from: "2026-08", to: "2025-09" } })), /is before/);
 assert.throws(() => quiet(() => monthsBlock({ data: { from: "2020-01", to: "2026-01" } })), /more than 36 months/);
 
-console.log("ok");
+// Slack posts: each block sends its text through a workflow function and
+// says it isn't production outside production.
+const AsyncFunction = (async () => {}).constructor;
+const asyncBlock = (name, ...scope) =>
+  new AsyncFunction(...scope, fs.readFileSync(path.join(here, "..", "blocks", `${name}.js`), "utf8"));
+const quietAsync = async (f) => { const log = console.log; console.log = () => {}; try { return await f(); } finally { console.log = log; } };
+const sent = [];
+const send = async (text) => { sent.push(text); };
+const env = (environment) => ({ data: { environment } });
+const fig = { data: { values: { report_month: "November 2026" }, deckName: "CT Monthly Report - November 2026" } };
+
+(async () => {
+  const postReportBlock = asyncBlock("postReport", "setup", "figures", "copyDeck", "leftovers", "slackReport");
+  const clean = await quietAsync(() => postReportBlock(env("production"), fig, { data: { id: "deck1" } }, { data: { warnings: [] } }, send));
+  assert.equal(clean, "The Case Team report for November 2026 is ready: <https://docs.google.com/presentation/d/deck1/edit|CT Monthly Report - November 2026>");
+  const warned = await quietAsync(() => postReportBlock(env("staging"), fig, { data: { id: "deck1" } }, { data: { warnings: ["a", "b"] } }, send));
+  assert.match(warned, /ready \(staging\):/);
+  assert.match(warned, /\nCheck before writing the commentary:\n• a\n• b$/);
+
+  const existingLinkBlock = asyncBlock("existingLink", "setup", "figures", "findExisting", "slackAlert");
+  const link = await quietAsync(() => existingLinkBlock(env("production"), fig, { data: { files: [{ id: "old" }] } }, send));
+  assert.equal(link, "https://docs.google.com/presentation/d/old/edit");
+  assert.match(sent.at(-1), /^The Case Team report for November 2026 already exists, so this run made nothing: <.*\/old\/edit\|/);
+
+  const failureAlertBlock = asyncBlock("failureAlert", "workflowContext", "slackAlert");
+  const context = (currentRun) => ({ workflowId: "wf1", environment: "production", currentRun });
+  const failed = await quietAsync(() => failureAlertBlock(context({ workflowRunId: "run9", error: "Error: boom", errorDetails: { errorMessage: "Error: boom", blockName: "copyDeck" } }), send));
+  assert.equal(failed, "The Case Team report run failed at copyDeck: boom\n<https://anika.retool.com/workflows/wf1?runId=run9|Open the run>");
+  // It may run with no error details at all.
+  assert.match(await quietAsync(() => failureAlertBlock({ ...context({}), environment: "staging" }, send)), /^The Case Team report run failed \(staging\): no error message\n/);
+  assert.equal(sent.length, 5);
+
+  console.log("ok");
+})();

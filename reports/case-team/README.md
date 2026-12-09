@@ -23,13 +23,18 @@ and kept. Change a file here first, then copy it into Retool.
 3. `isSnapshot`: in snapshot mode, `saveSnapshotOnly` saves the month's row
    and the run ends.
 4. Otherwise `folders` finds or creates the financial year folder, and
-   `alreadyMade` stops the run with the existing report's link unless it is
-   forced.
+   `alreadyMade` stops the run unless it is forced: `existingLink` posts the
+   existing report's link to the tech channel.
 5. `saveSnapshot` saves the month's row (keeping an existing one unless
    forced), then the run copies the chart
    spreadsheet and deck templates, fills them, and swaps in the charts.
 6. `readDeck` reads the filled deck back and `leftovers` lists any
-   placeholder still in it, alongside `figures`' warnings.
+   placeholder still in it, alongside `figures`' warnings. `postReport`
+   posts the deck's link and the warnings to the report channel.
+
+If any block fails, `failureAlert`, the workflow's global error handler,
+posts the failure and a link to the run to the tech channel. Snapshot mode
+posts nothing unless it fails.
 
 Inputs, as JSON on the start trigger:
 
@@ -83,7 +88,8 @@ Slide 5's chart takes each earlier month with a saved row from that row.
   separate staging and production databases, and the table exists in both.
 - `build/generate.py`: builds the workflow import from an export.
 - `templates/`: the builder for the chart spreadsheet template.
-- `test/`: runs `setup` and `figures` against saved query results.
+- `test/`: runs `setup` and `figures` against saved query results, and
+  checks the other code blocks and the Slack messages.
 
 ## Changing the workflow
 
@@ -166,6 +172,8 @@ These blocks have no code file. Drive calls pass `supportsAllDrives=true`.
 | `fillText`, `fillCharts` | Reports Slides | `POST /presentations/{id}:batchUpdate` |
 | `readDeck` | Reports Slides | `GET /presentations/{id}` of the filled copy, for `leftovers` |
 | `findFolder`, `createFolder` | Reports Drive | Workflow functions taking `name` and `parentId`, used by `folders` |
+| `slackReport` | Anikabot - Case Team report | Workflow function taking `text`: `POST` with JSON body `text: {{ text }}`, used by `postReport` |
+| `slackAlert` | Anikabot - tech alerts | The same, used by `existingLink` and `failureAlert` |
 
 Retool quirks that shape the code:
 
@@ -176,6 +184,25 @@ Retool quirks that shape the code:
 - A Branch can't rejoin the main path, so the folder lookup calls workflow
   functions from a code block instead of branching.
 - Block outputs are hard to find in the editor, so blocks log what matters.
+- A REST query whose URL path was never typed in fails with "Cannot read
+  properties of undefined (reading 'replace')". Type a character into the
+  path and delete it.
+
+`failureAlert` is set as the global error handler from its block menu
+(Add global error handler), and isn't connected to any other block.
+
+## Slack setup
+
+The workflow posts through incoming webhooks on the Anikabot Slack app, one
+Retool REST API resource per purpose, each with a webhook per environment as
+its base URL:
+
+| Resource | Production | Staging |
+| --- | --- | --- |
+| Anikabot - Case Team report | `#case-team-report` | `#alerts_test` |
+| Anikabot - tech alerts | `#tech` | `#alerts_test` |
+
+Messages from staging say "(staging)".
 
 ## Google setup
 
