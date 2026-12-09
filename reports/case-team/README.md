@@ -94,17 +94,33 @@ Slide 5's chart takes each earlier month with a saved row from that row.
 ## Changing the workflow
 
 A change to a block's code: edit its file, run the test, and paste the file
-into that block in Retool.
+into that block in Retool. The schedule runs the latest published release,
+not the editor's draft, so publish a release once the change is committed,
+described as "Code matches develop at <commit> (reports/case-team)".
 
-A change to the blocks themselves (added, removed or reconnected): update
-`build/generate.py`, export the workflow from Retool, and build a new import:
+A change to the blocks themselves (added, removed or reconnected): add or
+reconnect them in the editor, and update `build/generate.py` to match, so a
+rebuild from an export has them too. To rebuild, export the workflow from
+Retool and build a new import:
 
 ```bash
 python3 build/generate.py <export.json> <import.json>
 ```
 
-The generator keeps the settings that live only in Retool. Import the result
-as a new workflow, check it, then delete the old one.
+The generator keeps the settings that live only in Retool. An import is a new
+workflow with a new ID, so before deleting the old one check that the new one
+has the monthly schedule trigger, `failureAlert` as its global error handler
+and a published release.
+
+## Access
+
+A production run reads production data from Clerk, and the schedule runs the
+latest published release. Retool admins can edit every workflow, and so can
+the built-in editor group, whose access to all workflows comes from a
+built-in role that can't be narrowed to exclude this one. Other users have
+no access to workflows. An edit reaches the scheduled run only when someone
+publishes a release, and Retool's audit logs record who changed and
+published what.
 
 ## Backfilling past months
 
