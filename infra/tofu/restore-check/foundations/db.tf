@@ -397,7 +397,7 @@ resource "aws_scheduler_schedule" "db" {
   name       = local.db_name
   group_name = aws_scheduler_schedule_group.restore_check.name
 
-  # Monthly, an hour or two after the nightly backup (2AM AEST) whatever
+  # Monthly, an hour or two after the nightly backup (2:23AM AEST) whatever
   # the DST offset - unlike a UTC cron, which drifts an hour across it.
   schedule_expression          = "cron(0 4 1 * ? *)"
   schedule_expression_timezone = "Australia/Melbourne"

@@ -14,7 +14,7 @@ The moving parts at a glance:
 
 | What | Where | When | Retention | Encrypted |
 | --- | --- | --- | --- | --- |
-| Production database dump + client-info CSV | `anika-database-backups` bucket, Sydney | Nightly (2AM AEST) | Rolling ~30 days, recoverable for ~60 | Client-side GPG |
+| Production database dump + client-info CSV | `anika-database-backups` bucket, Sydney | Nightly (2:23AM AEST) | Rolling ~30 days, recoverable for ~60 | Client-side GPG |
 | All production S3 buckets (database dumps, uploaded documents, emails, call audio), via AWS Backup | Sydney vault + immutable air-gapped vault in Melbourne | Daily + monthly | 35 days daily, up to a year monthly | Vault-managed |
 | Latest production dump, pulled off AWS | Saved by hand to a local machine | Monthly | Kept manually | GPG (as-is) |
 | Staging database dump + client-info CSV | `anika-database-backups-staging` bucket, Sydney | On staging refresh | Rolling ~3 months, recoverable for ~6 | None (data is obfuscated) |
