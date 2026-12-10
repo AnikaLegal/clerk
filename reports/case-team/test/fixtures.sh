@@ -4,7 +4,7 @@
 set -euo pipefail
 month="$1"
 here="$(cd "$(dirname "$0")" && pwd)"
-for name in slide4 slide5 slide6 slide7 slide8 slide9 renters; do
+for name in slide4 slide5 slide5Monthly slide6 slide7 slide8 slide9 slide9Monthly renters; do
     query="$(sed -e 's/;[[:space:]]*$//' "$here/../blocks/$name.sql")"
     docker exec -i clerk_db psql -U postgres -At -v month="'$month'" \
         > "$here/fixtures/$name-$month.json" <<SQL

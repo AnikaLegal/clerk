@@ -1,0 +1,13 @@
+[{"fy_month":1,"type":"LEGAL_ADVICE","services":23}, 
+ {"fy_month":1,"type":"LEGAL_SUPPORT","services":19}, 
+ {"fy_month":1,"type":"LEGAL_TASK","services":4}, 
+ {"fy_month":1,"type":"REPRESENTATION_COURT_TRIBUNAL","services":1}, 
+ {"fy_month":1,"type":"REPRESENTATION_OTHER","services":13}, 
+ {"fy_month":2,"type":"LEGAL_ADVICE","services":34}, 
+ {"fy_month":2,"type":"LEGAL_SUPPORT","services":14}, 
+ {"fy_month":2,"type":"LEGAL_TASK","services":5}, 
+ {"fy_month":2,"type":"REPRESENTATION_OTHER","services":7}, 
+ {"fy_month":3,"type":"LEGAL_ADVICE","services":24}, 
+ {"fy_month":3,"type":"LEGAL_SUPPORT","services":25}, 
+ {"fy_month":3,"type":"LEGAL_TASK","services":5}, 
+ {"fy_month":3,"type":"REPRESENTATION_OTHER","services":17}]

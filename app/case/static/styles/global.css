@@ -127,6 +127,10 @@ form .mantine-InputWrapper-label {
   margin-bottom: 0.25rem;
 }
 
+form .mantine-InputWrapper-label:has(+ .mantine-InputWrapper-description) {
+  margin-bottom: 0;
+}
+
 .mantine-Modal-header {
   border-bottom: 1px solid var(--mantine-color-gray-3);
   margin-bottom: var(--mantine-spacing-lg);

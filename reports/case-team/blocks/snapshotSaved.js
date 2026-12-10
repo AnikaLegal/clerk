@@ -1,11 +1,12 @@
-// Retool workflow JavaScript block "snapshotSaved": checks saveSnapshot
-// wrote the month's row before any files are made.
+// Retool workflow JavaScript block "snapshotSaved": says whether saveSnapshot
+// saved the month's row. An empty result means the row already existed.
 console.log(`saveSnapshot raw: ${JSON.stringify(saveSnapshot.data)}`);
-const rows = Array.isArray(saveSnapshot.data)
-  ? saveSnapshot.data
-  : (Object.values(saveSnapshot.data || {})[0] || []);
-if (!rows.length) {
-  throw new Error(`saveSnapshot saved no row for ${setup.data.month} (${setup.data.environment}).`);
-}
-console.log(`Saved ${setup.data.month.slice(0, 7)} (${setup.data.environment}).`);
+const saved = Array.isArray(saveSnapshot.data)
+  ? saveSnapshot.data.length
+  : (Object.values(saveSnapshot.data || {})[0] || []).length;
+console.log(
+  saved
+    ? `Saved ${setup.data.month.slice(0, 7)} (${setup.data.environment}).`
+    : `Kept the existing ${setup.data.month.slice(0, 7)} row (${setup.data.environment}); run with force to replace it.`,
+);
 return saveSnapshot.data;
