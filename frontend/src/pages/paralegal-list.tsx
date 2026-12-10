@@ -1,10 +1,19 @@
+import {
+  Anchor,
+  Center,
+  Container,
+  Grid,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core'
+import { UserRead } from 'api'
+import { SelectFilter, TextInputFilter } from 'comps/filter'
+import { capacityColor } from 'features/capacity'
 import React, { useState } from 'react'
-import { Container, Header, Table, Input, Dropdown } from 'semantic-ui-react'
-
 import { mount } from 'utils'
-import { User } from 'api'
 
-interface AnnotatedUser extends User {
+interface AnnotatedUser extends UserRead {
   latest_issue_created_at: string
   capacity: number
   open_cases: number
@@ -19,154 +28,160 @@ interface DjangoContext {
   paralegals: AnnotatedUser[]
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const CONTEXT = (window as any).REACT_CONTEXT as DjangoContext
 
 const { lawyers, paralegals } = CONTEXT
 
-const SEARCH_FIELDS = ['full_name', 'email']
 const INTERN_OPTIONS = [
-  { key: 'Intern', value: 'INTERN', text: 'Intern' },
-  { key: 'Volunteer', value: 'VOLUNTEER', text: 'Volunteer' },
+  { value: 'INTERN', label: 'Intern' },
+  { value: 'VOLUNTEER', label: 'Volunteer' },
 ]
 
-const searchFilter = (searchQuery) => (paralegal) =>
-  SEARCH_FIELDS.some((fieldName) =>
-    paralegal[fieldName].toLowerCase().includes(searchQuery.toLowerCase())
-  )
+interface Filters {
+  search: string | null
+  intern: string | null
+}
 
-const internFilter = (internQuery) => (paralegal) => {
-  if (internQuery === 'INTERN') return paralegal.is_intern
-  if (internQuery === 'VOLUNTEER') return !paralegal.is_intern
+const matchesSearch = (user: AnnotatedUser, search: string | null) => {
+  if (!search) return true
+  const query = search.toLowerCase()
+  return (
+    user.full_name.toLowerCase().includes(query) ||
+    user.email.toLowerCase().includes(query)
+  )
+}
+
+const matchesIntern = (user: AnnotatedUser, intern: string | null) => {
+  if (intern === 'INTERN') return user.is_intern
+  if (intern === 'VOLUNTEER') return !user.is_intern
   return true
 }
 
 const App = () => {
-  const [search, setSearch] = useState('')
-  const [intern, setIntern] = useState('')
-  const paralegalResults =
-    search || intern
-      ? paralegals.filter(searchFilter(search)).filter(internFilter(intern))
-      : paralegals
+  const [filters, setFilters] = useState<Filters>({
+    search: null,
+    intern: null,
+  })
+
+  const handleFilterChange = (key: string, value: string | null) => {
+    setFilters((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const paralegalResults = paralegals.filter(
+    (user) =>
+      matchesSearch(user, filters.search) && matchesIntern(user, filters.intern)
+  )
+
   return (
-    <Container>
-      <Header as="h1">
-        Lawyers
-        <Header.Subheader>All users who are lawyers</Header.Subheader>
-      </Header>
-      <ParalegalTable accounts={lawyers} />
+    <Container size="xl">
+      <Title order={1}>Lawyers</Title>
+      <Text c="dimmed">All users who are lawyers</Text>
+      <CapacityTable accounts={lawyers} />
 
-      <Header as="h1">
+      <Title order={1} mt="xl">
         Paralegals
-        <Header.Subheader>
-          All users who are paralegals or coordinators
-        </Header.Subheader>
-      </Header>
-      <div
-        style={{
-          margin: '1rem 0',
-          display: 'grid',
-          gap: '1rem',
-          gridTemplateColumns: '1fr 1fr',
-        }}
-      >
-        <Input
-          autoComplete="off"
-          icon="search"
-          placeholder="Find paralegals by name or email..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Dropdown
-          fluid
-          selection
-          clearable
-          placeholder="Filter by intern status"
-          options={INTERN_OPTIONS}
-          onChange={(e, { value }) => setIntern(value as string)}
-          value={intern}
-        />
-      </div>
-
-      <ParalegalTable accounts={paralegalResults} />
+      </Title>
+      <Text c="dimmed">All users who are paralegals or coordinators</Text>
+      <Grid mt="md">
+        <Grid.Col span={6}>
+          <TextInputFilter
+            name="search"
+            label="Search"
+            placeholder="Find paralegals by name or email"
+            onFilterChange={handleFilterChange}
+          />
+        </Grid.Col>
+        <Grid.Col span={6}>
+          <SelectFilter
+            name="intern"
+            label="Intern status"
+            placeholder="Filter by intern status"
+            data={INTERN_OPTIONS}
+            value={filters.intern}
+            onFilterChange={handleFilterChange}
+          />
+        </Grid.Col>
+      </Grid>
+      <CapacityTable accounts={paralegalResults} />
     </Container>
   )
 }
 
-interface ParalegalTableProps {
+interface CapacityTableProps {
   accounts: AnnotatedUser[]
 }
 
-const ParalegalTable: React.FC<ParalegalTableProps> = ({ accounts }) => (
-  <Table celled>
-    <Table.Header>
-      <Table.Row>
-        <Table.HeaderCell>Name</Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">Latest case</Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">Capacity (%)</Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">
+const CapacityTable = ({ accounts }: CapacityTableProps) => (
+  <Table withColumnBorders withTableBorder verticalSpacing="xs" fz="md" mt="lg">
+    <Table.Thead>
+      <Table.Tr>
+        <Table.Th>Name</Table.Th>
+        <Table.Th ta="center">Latest case</Table.Th>
+        <Table.Th ta="center">Capacity (%)</Table.Th>
+        <Table.Th ta="center">
           Total
           <br />
           open
-        </Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">
+        </Table.Th>
+        <Table.Th ta="center">
           Repairs
           <br />
           open
-        </Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">
+        </Table.Th>
+        <Table.Th ta="center">
           Bonds
           <br />
           open
-        </Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">
+        </Table.Th>
+        <Table.Th ta="center">
           Eviction
           <br />
           open
-        </Table.HeaderCell>
-        <Table.HeaderCell textAlign="center">Total cases</Table.HeaderCell>
-      </Table.Row>
-    </Table.Header>
-    <Table.Body>
+        </Table.Th>
+        <Table.Th ta="center">Total cases</Table.Th>
+      </Table.Tr>
+    </Table.Thead>
+    <Table.Tbody>
       {accounts.length < 1 && (
-        <Table.Row>
-          <td>No users found</td>
-        </Table.Row>
+        <Table.Tr>
+          <Table.Td colSpan={99}>
+            <Center m="sm">No users found</Center>
+          </Table.Td>
+        </Table.Tr>
       )}
-      {accounts.map((u) => (
-        <Table.Row key={u.url}>
-          <Table.Cell>
-            <a href={u.url}>
-              {u.full_name}
-              {u.is_intern && ' (intern)'}
-            </a>
-          </Table.Cell>
-          <Table.Cell textAlign="center">
-            {u.latest_issue_created_at}
-          </Table.Cell>
-          <Table.Cell
-            textAlign="center"
-            className={getCapacityColor(u.capacity)}
-          >
-            {u.capacity < 0 ? 'No capacity' : u.capacity}
-          </Table.Cell>
-          <Table.Cell textAlign="center">{u.open_cases}</Table.Cell>
-          <Table.Cell textAlign="center">{u.open_repairs}</Table.Cell>
-          <Table.Cell textAlign="center">{u.open_bonds}</Table.Cell>
-          <Table.Cell textAlign="center">{u.open_eviction}</Table.Cell>
-          <Table.Cell textAlign="center">{u.total_cases}</Table.Cell>
-        </Table.Row>
+      {accounts.map((user) => (
+        <CapacityRow key={user.id} user={user} />
       ))}
-    </Table.Body>
+    </Table.Tbody>
   </Table>
 )
 
-const getCapacityColor = (capacity) => {
-  if (capacity < 0) return 'blue'
-  if (capacity === 0) return ''
-  if (capacity < 50) return 'green'
-  if (capacity < 75) return 'yellow'
-  if (capacity < 100) return 'orange'
-  return 'red'
+const CapacityRow = ({ user }: { user: AnnotatedUser }) => {
+  const color = capacityColor(user.capacity)
+  return (
+    <Table.Tr>
+      <Table.Td>
+        <Anchor href={user.url}>
+          {user.full_name}
+          {user.is_intern && ' (intern)'}
+        </Anchor>
+      </Table.Td>
+      <Table.Td ta="center">{user.latest_issue_created_at}</Table.Td>
+      <Table.Td
+        ta="center"
+        bg={color ? `${color}.1` : undefined}
+        c={color ? `${color}.9` : undefined}
+      >
+        {user.capacity < 0 ? 'No capacity' : user.capacity}
+      </Table.Td>
+      <Table.Td ta="center">{user.open_cases}</Table.Td>
+      <Table.Td ta="center">{user.open_repairs}</Table.Td>
+      <Table.Td ta="center">{user.open_bonds}</Table.Td>
+      <Table.Td ta="center">{user.open_eviction}</Table.Td>
+      <Table.Td ta="center">{user.total_cases}</Table.Td>
+    </Table.Tr>
+  )
 }
 
 mount(App)
