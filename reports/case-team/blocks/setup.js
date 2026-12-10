@@ -2,16 +2,13 @@
 // environment it's in, and where files come from and go.
 
 // IDs from the Drive and Sheets URLs (see the README).
-const TEMPLATE_DECK_ID = "1x1Z7Zzm7uz6qkNB_9b-AvIEPg7Rv2ad3Qu-LTJHM3g4";
-const TEMPLATE_CHART_SHEET_ID = "12Sbhp5_NR3EGKN2HCKrAtwGDYGOc0ZahWONhTOO7UUw";
+const TEMPLATE_DECK_ID = "1GQmFoDCg8zLKoJU7coGR3OMxRalZ6LhW7LeAgThFlSM";
+const TEMPLATE_CHART_SHEET_ID = "1KJ0g6O9cxFDtXQfCGtL1vLMlyg-0WNJttlemK4kvo5I";
 const SHARED_DRIVE_ID = "0ALSw4lHqZw42Uk9PVA";
 const TEST_FOLDER_ID = "159_Q-NQdHAcDNyWaWzt5xN0jpr4aYVyB";
 // "Case Team report settings" in Templates: each year's target.
 const SETTINGS_SHEET_ID = "1dOJTx_IWVnpHwSQjQXf-IO55oZ0E398bv0qB6nuirdo";
 
-// The chart IDs inside the chart template, one per chart placeholder.
-// Copies of the spreadsheet are expected to keep the same IDs.
-const CHART_IDS = { chart_s5: 314671364, chart_s6: 1304035995, chart_s7: 168968951 };
 
 // The environment comes from the database user that actually ran the
 // queries, so a production run can never quietly save to Test.
@@ -37,9 +34,11 @@ const parts = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Australia/Melbourne",
   year: "numeric",
   month: "2-digit",
+  day: "2-digit",
 }).formatToParts(new Date());
 const thisYear = Number(parts.find((p) => p.type === "year").value);
 const thisMonth = Number(parts.find((p) => p.type === "month").value);
+const today = Number(parts.find((p) => p.type === "day").value);
 const lastMonth =
   thisMonth === 1 ? `${thisYear - 1}-12-01` : `${thisYear}-${String(thisMonth - 1).padStart(2, "0")}-01`;
 
@@ -69,15 +68,14 @@ return {
   month,
   mode,
   force: input.force === true,
-  // Capacity only has a current value, so it is the month's own only when
-  // the month has just ended.
-  isLatestMonth: month === lastMonth,
+  // Capacity only has a current value, so it counts as the month's own only
+  // in the first week after the month ends.
+  isMonthsCapacity: month === lastMonth && today <= 7,
   environment,
   templateDeckId: TEMPLATE_DECK_ID,
   templateChartSheetId: TEMPLATE_CHART_SHEET_ID,
   settingsSheetId: SETTINGS_SHEET_ID,
   sharedDriveId: SHARED_DRIVE_ID,
-  chartIds: CHART_IDS,
   fyFolderName,
   // July is month 1.
   fyMonth: ((monthNumber + 5) % 12) + 1,

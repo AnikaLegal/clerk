@@ -4,7 +4,8 @@ Every block's code comes from blocks/, by block name. A block the export
 lacks is cloned from a similar one, so its settings keep the shape Retool
 exported; the connections between blocks are then rebuilt from FLOW below.
 Settings that live only in Retool (the Drive, Slides and Sheets blocks, the
-findFolder and createFolder functions) are kept as exported.
+findFolder, createFolder, slackReport and slackAlert functions, and which
+block is the global error handler) are kept as exported.
 
 Usage: generate.py <export.json> <out.json>
 """
@@ -37,21 +38,32 @@ CLONE_FROM = {
     "slide8": "slide5",
     "slide9": "slide5",
     "renters": "slide5",
+    "slide9Monthly": "slide5",
+    "slide5Monthly": "slide5",
     "snapshotDone": "existingLink",
+    "leftovers": "existingLink",
+    "writeChart2": "writeChart6",
+    "writeChart3": "writeChart6",
+    "writeChart9": "writeChart6",
+    "writeChart10": "writeChart6",
     "snapshotSaved": "existingLink",
     "isSnapshot": "alreadyMade",
+    "postReport": "existingLink",
 }
 
 # Run order. Each path is a chain; a path that starts at a branch names the
 # branch and which way it leaves it (0 = condition true, 1 = else).
-MAIN = ["startTrigger", "whoami", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide6", "slide7", "slide8", "slide9", "renters", "figures", "isSnapshot"]
+MAIN = ["startTrigger", "whoami", "setup", "readPrevious", "readHistory", "readSettings", "slide4", "slide5", "slide5Monthly", "slide6", "slide7", "slide8", "slide9", "slide9Monthly", "renters", "figures", "isSnapshot"]
 SNAPSHOT_PATH = ("isSnapshot", 0, ["saveSnapshotOnly", "snapshotDone"])
 REPORT_PATH = ("isSnapshot", 1, ["folders", "findExisting", "alreadyMade"])
 EXISTS_PATH = ("alreadyMade", 0, ["existingLink"])
 MAKE_PATH = ("alreadyMade", 1, [
     "saveSnapshot", "snapshotSaved", "copyChartSheet", "writeChart", "writeChart6", "writeChart7",
-    "copyDeck", "fillText", "chartRequests", "fillCharts",
+    "writeChart2", "writeChart3", "writeChart9", "writeChart10", "readCharts", "copyDeck", "fillText", "chartRequests", "fillCharts", "readDeck", "leftovers", "postReport",
 ])
+# Blocks outside the run order: Retool runs the global error handler when
+# any block fails. It must exist in the export, set up as the README says.
+HANDLERS = ["failureAlert"]
 BRANCHES = {
     "isSnapshot": 'setup.data.mode === "snapshot"',
     "alreadyMade": "findExisting.data.files.length > 0 && setup.data.force !== true",
@@ -88,6 +100,24 @@ def ensure(name):
     blocks[name] = block
 
 
+# The chart tabs each writeChart block fills: tab, A1 range, and the
+# figures.data.charts entry. Must match templates/build_chart_template.py.
+CHART_WRITES = {
+    "writeChart": ("slide5", "slide5!A1:D14"),
+    "writeChart2": ("slide2", "slide2!A1:F14"),
+    "writeChart3": ("slide3", "slide3!A1:E14"),
+    "writeChart6": ("slide6", "slide6!A1:B4"),
+    "writeChart7": ("slide7", "slide7!A1:B4"),
+    "writeChart9": ("slide9", "slide9!A1:G13"),
+    "writeChart10": ("slide10", "slide10!A1:G13"),
+}
+
+
+def set_field(name, key, value):
+    t = settings(name)
+    t[t.index(key) + 1] = value
+
+
 def query_text(path):
     text = path.read_text()
     # Clerk queries take :month so they also run in psql.
@@ -96,6 +126,10 @@ def query_text(path):
 
 for name in CLONE_FROM:
     ensure(name)
+for name, (tab, a1) in CHART_WRITES.items():
+    set_field(name, "sheetName", tab)
+    set_field(name, "sheetRange", a1)
+    set_field(name, "sheetUpdate", "{{ figures.data.charts.%s }}" % tab)
 for path in sorted(BLOCKS.iterdir()):
     assert path.stem in blocks, f"no block {path.stem} in the export"
     set_query(path.stem, query_text(path))
@@ -122,7 +156,7 @@ BRANCH_PORTS = {
 ports = {name: set_branch(name, statement) for name, statement in BRANCHES.items()}
 
 
-missing = [name for name in MAIN + [n for path in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH) for n in path[2]] if name not in blocks]
+missing = [name for name in MAIN + HANDLERS + [n for path in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH) for n in path[2]] if name not in blocks]
 assert not missing, f"set up in Retool first (see the README): {missing}"
 
 
@@ -150,8 +184,12 @@ for branch, _, names in (SNAPSHOT_PATH, EXISTS_PATH):
     for i, name in enumerate(names):
         blocks[name]["left"] = blocks[branch]["left"] + (i + 1) * STEP
         blocks[name]["top"] = 48 + ROW
+for i, name in enumerate(HANDLERS):
+    blocks[name]["incomingOnSuccessEdges"] = []
+    blocks[name].pop("incomingPorts", None)
+    blocks[name]["left"], blocks[name]["top"] = 48 + i * STEP, 48 + ROW
 
-order = MAIN + SNAPSHOT_PATH[2] + REPORT_PATH[2] + EXISTS_PATH[2] + MAKE_PATH[2]
+order = MAIN + SNAPSHOT_PATH[2] + REPORT_PATH[2] + EXISTS_PATH[2] + MAKE_PATH[2] + HANDLERS
 functions = [b["pluginId"] for b in export["blockData"] if b["blockType"] == "function"]
 unplaced = set(blocks) - set(order) - set(functions)
 assert not unplaced, f"blocks not in the flow: {sorted(unplaced)}"
@@ -173,3 +211,4 @@ assert decode(export["templateData"]) == template
 print(" > ".join(MAIN))
 for branch, way, names in (SNAPSHOT_PATH, REPORT_PATH, EXISTS_PATH, MAKE_PATH):
     print(f"  {branch} {'true' if way == 0 else 'else'}: " + " > ".join(names))
+print("  on error: " + ", ".join(HANDLERS))
