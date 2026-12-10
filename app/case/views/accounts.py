@@ -1,27 +1,23 @@
 import logging
 from typing import Optional
 
-from accounts.models import CASE_GROUPS_BY_PRIVILEGE, CaseGroups, User
 from django.conf import settings
-from django.db.models import QuerySet, Value
+from django.db.models import Case, Count, F, Max, Q, QuerySet, Value, When
 from django.db.models.functions import Concat
 from django.http import Http404
 from django.urls import reverse
-from google.service import list_directory_users
-from microsoft.service import get_user_permissions
-from microsoft.tasks import (
-    reset_ms_access,
-)
 from rest_framework.decorators import action, api_view
 from rest_framework.mixins import ListModelMixin, RetrieveModelMixin, UpdateModelMixin
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
+from accounts.models import CASE_GROUPS_BY_PRIVILEGE, CaseGroups, User
 from case.serializers import (
     AccountSearchSerializer,
     AccountSortSerializer,
     IssueSerializer,
     PotentialUserSerializer,
+    UserCapacitySerializer,
     UserCreateSerializer,
     UserSerializer,
 )
@@ -32,6 +28,12 @@ from case.views.auth import (
     CoordinatorOrBetterPermission,
     admin_or_better_required,
     coordinator_or_better_required,
+)
+from core.models.issue import CaseTopic
+from google.service import list_directory_users
+from microsoft.service import get_user_permissions
+from microsoft.tasks import (
+    reset_ms_access,
 )
 
 logger = logging.getLogger(__name__)
@@ -196,6 +198,29 @@ class AccountApiViewset(
         serializer = PotentialUserSerializer(potential_users, many=True)
         return Response(serializer.data)
 
+    @action(
+        detail=False,
+        methods=["GET"],
+        url_path="capacity",
+        url_name="capacity",
+    )
+    def account_capacity(self, request):
+        # A lawyer's case capacity is all lawyer capacity, so lawyers who are
+        # also in the Paralegal or Coordinator group are listed as lawyers only.
+        users = User.objects.filter(is_active=True).prefetch_related("groups")
+        paralegals = users.filter(
+            groups__name__in=[CaseGroups.PARALEGAL, CaseGroups.COORDINATOR]
+        ).exclude(groups__name=CaseGroups.LAWYER)
+        lawyers = users.filter(groups__name=CaseGroups.LAWYER)
+        paralegals = _calculate_user_capacity(paralegals, "issue")
+        lawyers = _calculate_user_capacity(lawyers, "lawyer_issue")
+        return Response(
+            {
+                "lawyers": UserCapacitySerializer(lawyers, many=True).data,
+                "paralegals": UserCapacitySerializer(paralegals, many=True).data,
+            }
+        )
+
 
 def _load_ms_permissions(user) -> Optional[dict]:
     try:
@@ -211,3 +236,64 @@ def _load_ms_permissions(user) -> Optional[dict]:
             perms.issues_without_access, many=True
         ).data,
     }
+
+
+def _calculate_user_capacity(user_qs, issue_rel):
+    user_qs = (
+        user_qs.annotate(
+            latest_issue_created_at=Max(f"{issue_rel}__created_at"),
+            total_cases=Count(issue_rel, distinct=True),
+            open_cases=Count(
+                issue_rel, Q(**{f"{issue_rel}__is_open": True}), distinct=True
+            ),
+            open_repairs=Count(
+                issue_rel,
+                Q(
+                    **{
+                        f"{issue_rel}__is_open": True,
+                        f"{issue_rel}__topic": CaseTopic.REPAIRS,
+                    }
+                ),
+                distinct=True,
+            ),
+            open_bonds=Count(
+                issue_rel,
+                Q(
+                    **{
+                        f"{issue_rel}__is_open": True,
+                        f"{issue_rel}__topic": CaseTopic.BONDS,
+                    }
+                ),
+                distinct=True,
+            ),
+            open_eviction=Count(
+                issue_rel,
+                Q(
+                    **{
+                        f"{issue_rel}__is_open": True,
+                    }
+                )
+                & Q(
+                    Q(
+                        **{
+                            f"{issue_rel}__topic": CaseTopic.EVICTION_ARREARS,
+                        }
+                    )
+                    | Q(
+                        **{
+                            f"{issue_rel}__topic": CaseTopic.EVICTION_RETALIATORY,
+                        }
+                    )
+                ),
+                distinct=True,
+            ),
+        )
+        .annotate(
+            capacity=Case(
+                When(case_capacity=0, then=-1),
+                default=100 * F("open_cases") / F("case_capacity"),
+            )
+        )
+        .order_by("-capacity")
+    )
+    return user_qs

@@ -1,0 +1,23 @@
+get:
+  operationId: getAccountCapacity
+  responses:
+    "200":
+      description: Successful response.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              lawyers:
+                type: array
+                items:
+                  $ref: ../schemas/UserCapacity.yaml
+              paralegals:
+                type: array
+                items:
+                  $ref: ../schemas/UserCapacity.yaml
+            required:
+              - lawyers
+              - paralegals
+    "403":
+      $ref: ../responses/PermissionDenied.yaml

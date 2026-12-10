@@ -26,8 +26,8 @@ from .service import ServiceSearchSerializer, ServiceSerializer
 from .submission import SubmissionSerializer
 from .tenancy import TenancySerializer
 from .user import (
-    ParalegalSerializer,
     PotentialUserSerializer,
+    UserCapacitySerializer,
     UserCreateSerializer,
     UserSerializer,
 )
@@ -51,12 +51,12 @@ __all__ = [
     "NotificationSerializer",
     "PersonSearchRequestSerializer",
     "PersonSerializer",
+    "PotentialUserSerializer",
     "ServiceSearchSerializer",
     "ServiceSerializer",
     "SubmissionSerializer",
     "TenancySerializer",
-    "ParalegalSerializer",
-    "PotentialUserSerializer",
+    "UserCapacitySerializer",
     "UserCreateSerializer",
     "UserSerializer",
 ]

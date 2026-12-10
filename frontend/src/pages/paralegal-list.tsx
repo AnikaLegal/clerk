@@ -3,35 +3,19 @@ import {
   Center,
   Container,
   Grid,
+  Group,
+  Loader,
   Table,
   Text,
   Title,
 } from '@mantine/core'
-import { UserRead } from 'api'
+import { IconExclamationCircle } from '@tabler/icons-react'
+import { useGetAccountCapacityQuery, UserCapacityRead } from 'api'
 import { SelectFilter, TextInputFilter } from 'comps/filter'
+import { showNotification } from 'comps/notification'
 import { capacityColor } from 'features/capacity'
-import React, { useState } from 'react'
-import { mount } from 'utils'
-
-interface AnnotatedUser extends UserRead {
-  latest_issue_created_at: string
-  capacity: number
-  open_cases: number
-  open_repairs: number
-  open_bonds: number
-  open_eviction: number
-  total_cases: number
-}
-
-interface DjangoContext {
-  lawyers: AnnotatedUser[]
-  paralegals: AnnotatedUser[]
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const CONTEXT = (window as any).REACT_CONTEXT as DjangoContext
-
-const { lawyers, paralegals } = CONTEXT
+import React, { useEffect, useState } from 'react'
+import { ErrorResult, getAPIErrorMessage, mount } from 'utils'
 
 const INTERN_OPTIONS = [
   { value: 'INTERN', label: 'Intern' },
@@ -43,7 +27,7 @@ interface Filters {
   intern: string | null
 }
 
-const matchesSearch = (user: AnnotatedUser, search: string | null) => {
+const matchesSearch = (user: UserCapacityRead, search: string | null) => {
   if (!search) return true
   const query = search.toLowerCase()
   return (
@@ -52,7 +36,7 @@ const matchesSearch = (user: AnnotatedUser, search: string | null) => {
   )
 }
 
-const matchesIntern = (user: AnnotatedUser, intern: string | null) => {
+const matchesIntern = (user: UserCapacityRead, intern: string | null) => {
   if (intern === 'INTERN') return user.is_intern
   if (intern === 'VOLUNTEER') return !user.is_intern
   return true
@@ -64,11 +48,21 @@ const App = () => {
     intern: null,
   })
 
+  const result = useGetAccountCapacityQuery()
+
+  useEffect(() => {
+    if (result.error) {
+      const message = getAPIErrorMessage(result.error as ErrorResult)
+      showNotification({ type: 'error', title: 'Error loading users', message })
+    }
+  }, [result.error])
+
   const handleFilterChange = (key: string, value: string | null) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
   }
 
-  const paralegalResults = paralegals.filter(
+  const lawyers = result.data?.lawyers ?? []
+  const paralegals = (result.data?.paralegals ?? []).filter(
     (user) =>
       matchesSearch(user, filters.search) && matchesIntern(user, filters.intern)
   )
@@ -77,7 +71,7 @@ const App = () => {
     <Container size="xl">
       <Title order={1}>Lawyers</Title>
       <Text c="dimmed">All users who are lawyers</Text>
-      <CapacityTable accounts={lawyers} />
+      <CapacityTable accounts={lawyers} result={result} />
 
       <Title order={1} mt="xl">
         Paralegals
@@ -103,16 +97,17 @@ const App = () => {
           />
         </Grid.Col>
       </Grid>
-      <CapacityTable accounts={paralegalResults} />
+      <CapacityTable accounts={paralegals} result={result} />
     </Container>
   )
 }
 
 interface CapacityTableProps {
-  accounts: AnnotatedUser[]
+  accounts: UserCapacityRead[]
+  result: ReturnType<typeof useGetAccountCapacityQuery>
 }
 
-const CapacityTable = ({ accounts }: CapacityTableProps) => (
+const CapacityTable = ({ accounts, result }: CapacityTableProps) => (
   <Table withColumnBorders withTableBorder verticalSpacing="xs" fz="md" mt="lg">
     <Table.Thead>
       <Table.Tr>
@@ -143,21 +138,56 @@ const CapacityTable = ({ accounts }: CapacityTableProps) => (
       </Table.Tr>
     </Table.Thead>
     <Table.Tbody>
-      {accounts.length < 1 && (
-        <Table.Tr>
-          <Table.Td colSpan={99}>
-            <Center m="sm">No users found</Center>
-          </Table.Td>
-        </Table.Tr>
-      )}
-      {accounts.map((user) => (
-        <CapacityRow key={user.id} user={user} />
-      ))}
+      <TableBody accounts={accounts} result={result} />
     </Table.Tbody>
   </Table>
 )
 
-const CapacityRow = ({ user }: { user: AnnotatedUser }) => {
+const TableBody = ({ accounts, result }: CapacityTableProps) => {
+  if (result.isError) {
+    return (
+      <MessageRow>
+        <Group justify="center" gap="xs" c="red">
+          <IconExclamationCircle />
+          <Text>Could not load users</Text>
+        </Group>
+      </MessageRow>
+    )
+  }
+  if (result.isLoading) {
+    return (
+      <MessageRow>
+        <Center>
+          <Loader />
+        </Center>
+      </MessageRow>
+    )
+  }
+  if (accounts.length < 1) {
+    return (
+      <MessageRow>
+        <Center>No users found</Center>
+      </MessageRow>
+    )
+  }
+  return (
+    <>
+      {accounts.map((user) => (
+        <CapacityRow key={user.id} user={user} />
+      ))}
+    </>
+  )
+}
+
+const MessageRow = ({ children }: { children: React.ReactNode }) => (
+  <Table.Tr>
+    <Table.Td colSpan={99} p="sm">
+      {children}
+    </Table.Td>
+  </Table.Tr>
+)
+
+const CapacityRow = ({ user }: { user: UserCapacityRead }) => {
   const color = capacityColor(user.capacity)
   return (
     <Table.Tr>
