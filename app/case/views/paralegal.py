@@ -1,10 +1,10 @@
-from accounts.models import CaseGroups, User
-from core.models.issue import CaseTopic
 from django.db.models import Case, Count, F, Max, Q, When
 from rest_framework.decorators import api_view
 
+from accounts.models import CaseGroups, User
 from case.serializers import ParalegalSerializer
 from case.utils.react import render_react_page
+from core.models.issue import CaseTopic
 
 from .auth import coordinator_or_better_required
 
@@ -12,9 +12,16 @@ from .auth import coordinator_or_better_required
 @api_view(["GET"])
 @coordinator_or_better_required
 def paralegal_list_page_view(request):
-    paralegals = User.objects.filter(
-        is_active=True, groups__name__in=[CaseGroups.PARALEGAL, CaseGroups.COORDINATOR]
-    ).prefetch_related("issue_set", "groups")
+    # A lawyer's case capacity is all lawyer capacity, so lawyers who are also
+    # in the Paralegal or Coordinator group are listed as lawyers only.
+    paralegals = (
+        User.objects.filter(
+            is_active=True,
+            groups__name__in=[CaseGroups.PARALEGAL, CaseGroups.COORDINATOR],
+        )
+        .exclude(groups__name=CaseGroups.LAWYER)
+        .prefetch_related("issue_set", "groups")
+    )
     lawyers = User.objects.filter(
         is_active=True, groups__name=CaseGroups.LAWYER
     ).prefetch_related("issue_set", "groups")
