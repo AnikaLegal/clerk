@@ -17,6 +17,7 @@ const injectedRtkApi = api.injectEndpoints({
           is_open: queryArg.isOpen,
           paralegal: queryArg.paralegal,
           lawyer: queryArg.lawyer,
+          paralegal_group: queryArg.paralegalGroup,
           client: queryArg.client,
           person: queryArg.person,
         },
@@ -527,6 +528,8 @@ export type GetCasesApiArg = {
   isOpen?: string;
   paralegal?: string;
   lawyer?: string;
+  /** Group the case's paralegal belongs to */
+  paralegalGroup?: "Admin" | "Coordinator" | "Lawyer" | "Paralegal";
   client?: string;
   /** ID of a person who is the support worker, tenancy agent or tenancy landlord on the case */
   person?: number;

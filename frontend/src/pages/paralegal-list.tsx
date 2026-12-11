@@ -1,6 +1,8 @@
 import {
+  Alert,
   Anchor,
   Center,
+  Collapse,
   Container,
   Grid,
   Group,
@@ -9,8 +11,18 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { IconExclamationCircle } from '@tabler/icons-react'
-import { useGetAccountCapacityQuery, UserCapacityRead } from 'api'
+import { useToggle } from '@mantine/hooks'
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconExclamationCircle,
+} from '@tabler/icons-react'
+import {
+  IssueRead,
+  useGetAccountCapacityQuery,
+  useGetCasesQuery,
+  UserCapacityRead,
+} from 'api'
 import { SelectFilter, TextInputFilter } from 'comps/filter'
 import { showNotification } from 'comps/notification'
 import { capacityColor } from 'features/capacity'
@@ -69,6 +81,7 @@ const App = () => {
 
   return (
     <Container size="xl">
+      <LawyerAsParalegalAlert />
       <Title order={1}>Lawyers</Title>
       <Text c="dimmed">All users who are lawyers</Text>
       <CapacityTable accounts={lawyers} result={result} />
@@ -99,6 +112,94 @@ const App = () => {
       </Grid>
       <CapacityTable accounts={paralegals} result={result} />
     </Container>
+  )
+}
+
+const LawyerAsParalegalAlert = () => {
+  const [hidden, setHidden] = useState(false)
+  const [showCases, toggleCases] = useToggle()
+  const result = useGetCasesQuery({
+    isOpen: 'True',
+    paralegalGroup: 'Lawyer',
+    pageSize: -1,
+  })
+
+  if (hidden || result.isLoading) return null
+
+  if (result.isError) {
+    return (
+      <Alert
+        variant="light"
+        color="red"
+        icon={<IconExclamationCircle />}
+        withCloseButton
+        onClose={() => setHidden(true)}
+        mb="xl"
+      >
+        Could not load the cases where a lawyer is the paralegal.
+      </Alert>
+    )
+  }
+
+  const cases: IssueRead[] = result.data?.results ?? []
+  const message =
+    cases.length > 1
+      ? `${cases.length} open cases have a lawyer as their paralegal.`
+      : cases.length === 1
+        ? 'One open case has a lawyer as its paralegal.'
+        : 'No open cases have a lawyer as their paralegal.'
+
+  return (
+    <Alert
+      variant="light"
+      color={cases.length > 0 ? 'orange' : 'green'}
+      icon={cases.length > 0 ? <IconAlertTriangle /> : <IconCheck />}
+      withCloseButton
+      onClose={() => setHidden(true)}
+      mb="xl"
+    >
+      <Group gap="xs">
+        <Text size="sm">{message}</Text>
+        {cases.length > 0 && (
+          <Anchor component="button" size="sm" onClick={() => toggleCases()}>
+            {showCases ? 'Hide cases' : 'View cases'}
+          </Anchor>
+        )}
+      </Group>
+      <Collapse in={showCases}>
+        {/* Transparent so the table sits in the alert's tint, not the
+            app-wide white table background. */}
+        <Table fz="sm" mt="xs" verticalSpacing={4} bg="transparent">
+          <Table.Thead bg="transparent">
+            <Table.Tr>
+              <Table.Th>File ref</Table.Th>
+              <Table.Th>Topic</Table.Th>
+              <Table.Th>Client</Table.Th>
+              <Table.Th>Paralegal</Table.Th>
+              <Table.Th>Stage</Table.Th>
+              <Table.Th>Created</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {cases.map((issue) => (
+              <Table.Tr key={issue.id}>
+                <Table.Td>
+                  {/* A new tab keeps this page open while finding a paralegal. */}
+                  <Anchor href={issue.url} target="_blank" size="sm">
+                    {issue.fileref}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td>{issue.topic_display}</Table.Td>
+                <Table.Td>{issue.client.full_name}</Table.Td>
+                <Table.Td>{issue.paralegal?.full_name}</Table.Td>
+                <Table.Td>{issue.stage_display}</Table.Td>
+                <Table.Td>{issue.created_at}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Collapse>
+    </Alert>
   )
 }
 
