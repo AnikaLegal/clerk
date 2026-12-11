@@ -1,16 +1,17 @@
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from rest_framework.reverse import reverse
+
 from accounts.models import User
 from case.middleware import annotate_group_access
 from core import factories
 from core.models import Issue, IssueNote
 from core.models.issue import CaseStage
 from core.models.service import ServiceCategory
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
-from django.utils import timezone
-from rest_framework.reverse import reverse
 
 
 @pytest.mark.django_db
@@ -526,3 +527,23 @@ def test_case_update_view__allowed_to_close_case_with_reviewed_critical_date(
     assert response.status_code == 200
     assert Issue.objects.count() == 1
     assert Issue.objects.last().stage == CaseStage.CLOSED
+
+
+@pytest.mark.django_db
+def test_case_list_view__filter_by_paralegal_group(
+    superuser_client, lawyer_group, paralegal_group
+):
+    lawyer = factories.UserFactory()
+    lawyer.groups.set([lawyer_group, paralegal_group])
+    paralegal = factories.UserFactory()
+    paralegal.groups.set([paralegal_group])
+    lawyer_as_paralegal = factories.IssueFactory(paralegal=lawyer)
+    # A lawyer supervising a paralegal's case doesn't match
+    factories.IssueFactory(paralegal=paralegal, lawyer=lawyer)
+
+    url = reverse("case-api-list")
+    response = superuser_client.get(url, {"paralegal_group": "Lawyer"})
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert [r["id"] for r in results] == [str(lawyer_as_paralegal.pk)]
+

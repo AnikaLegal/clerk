@@ -2,8 +2,10 @@ name: Backup
 on:
   workflow_dispatch:
   schedule:
-    # Backup our Postgres DB nightly at 2AM AEST (4PM UTC)
-    - cron: "0 16 * * *"
+    # Back up the Postgres DB nightly at 16:23 UTC (2:23AM AEST). Off the
+    # top of the hour, when GitHub's scheduled runs are busiest and start
+    # late or get dropped.
+    - cron: "23 16 * * *"
 jobs:
   backup:
     runs-on: ubuntu-latest

@@ -1,4 +1,3 @@
-from accounts.models import User
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.db import transaction
@@ -8,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.validators import UniqueValidator
 
+from accounts.models import User
 from case.middleware import annotate_group_access
 
 from .fields import LocalDateField, SlugRelatedTextChoiceField
@@ -141,7 +141,7 @@ class UserSerializer(serializers.ModelSerializer):
         return reverse("account-detail", args=(obj.pk,))
 
 
-class ParalegalSerializer(UserSerializer):
+class UserCapacitySerializer(UserSerializer):
     class Meta:
         model = User
         fields = (

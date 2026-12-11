@@ -67,6 +67,8 @@ paths:
     $ref: paths/account-perms-resync.yaml
   /clerk/api/account/potential/:
     $ref: paths/account-potential-list.yaml
+  /clerk/api/account/capacity/:
+    $ref: paths/account-capacity.yaml
 
   /clerk/api/template-email/:
     $ref: paths/template-email-list.yaml

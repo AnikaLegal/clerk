@@ -46,6 +46,13 @@ get:
       schema:
         type: string
       required: false
+    - name: paralegal_group
+      in: query
+      description: Group the case's paralegal belongs to
+      schema:
+        type: string
+        enum: [Admin, Coordinator, Lawyer, Paralegal]
+      required: false
     - name: client
       in: query
       schema:

@@ -17,6 +17,7 @@ const injectedRtkApi = api.injectEndpoints({
           is_open: queryArg.isOpen,
           paralegal: queryArg.paralegal,
           lawyer: queryArg.lawyer,
+          paralegal_group: queryArg.paralegalGroup,
           client: queryArg.client,
           person: queryArg.person,
         },
@@ -354,6 +355,12 @@ const injectedRtkApi = api.injectEndpoints({
     >({
       query: () => ({ url: `/clerk/api/account/potential/` }),
     }),
+    getAccountCapacity: build.query<
+      GetAccountCapacityApiResponse,
+      GetAccountCapacityApiArg
+    >({
+      query: () => ({ url: `/clerk/api/account/capacity/` }),
+    }),
     getEmailTemplates: build.query<
       GetEmailTemplatesApiResponse,
       GetEmailTemplatesApiArg
@@ -560,6 +567,8 @@ export type GetCasesApiArg = {
   isOpen?: string;
   paralegal?: string;
   lawyer?: string;
+  /** Group the case's paralegal belongs to */
+  paralegalGroup?: "Admin" | "Coordinator" | "Lawyer" | "Paralegal";
   client?: string;
   /** ID of a person who is the support worker, tenancy agent or tenancy landlord on the case */
   person?: number;
@@ -927,6 +936,12 @@ export type GetPotentialUsersApiResponse =
     last_name: string;
   }[];
 export type GetPotentialUsersApiArg = void;
+export type GetAccountCapacityApiResponse =
+  /** status 200 Successful response. */ {
+    lawyers: UserCapacityRead[];
+    paralegals: UserCapacityRead[];
+  };
+export type GetAccountCapacityApiArg = void;
 export type GetEmailTemplatesApiResponse =
   /** status 200 Successful response. */ EmailTemplate[];
 export type GetEmailTemplatesApiArg = {
@@ -1730,6 +1745,28 @@ export type MicrosoftUserPermissionsRead = {
   issues_with_access: IssueRead[];
   issues_without_access: IssueRead[];
 };
+export type UserCapacity = User & {
+  /** Creation date of the user's latest case, as dd/mm/yy. */
+  latest_issue_created_at: string | null;
+  total_cases: number;
+  open_cases: number;
+  open_repairs: number;
+  open_bonds: number;
+  open_eviction: number;
+  /** Open cases as a percentage of case capacity, or -1 if the user has no case capacity. */
+  capacity: number;
+};
+export type UserCapacityRead = UserRead & {
+  /** Creation date of the user's latest case, as dd/mm/yy. */
+  latest_issue_created_at: string | null;
+  total_cases: number;
+  open_cases: number;
+  open_repairs: number;
+  open_bonds: number;
+  open_eviction: number;
+  /** Open cases as a percentage of case capacity, or -1 if the user has no case capacity. */
+  capacity: number;
+};
 export type EmailTemplateCreate = {
   name: string;
   topic: string;
@@ -1910,6 +1947,7 @@ export const {
   useGetUserAccountPermissionsQuery,
   useResyncUserAccountPermissionsMutation,
   useGetPotentialUsersQuery,
+  useGetAccountCapacityQuery,
   useGetEmailTemplatesQuery,
   useCreateEmailTemplateMutation,
   useGetEmailTemplateQuery,

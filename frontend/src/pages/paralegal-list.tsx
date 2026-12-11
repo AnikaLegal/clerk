@@ -1,37 +1,33 @@
 import {
+  Alert,
   Anchor,
   Center,
+  Collapse,
   Container,
   Grid,
+  Group,
+  Loader,
   Table,
   Text,
   Title,
 } from '@mantine/core'
-import { UserRead } from 'api'
+import { useToggle } from '@mantine/hooks'
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconExclamationCircle,
+} from '@tabler/icons-react'
+import {
+  IssueRead,
+  useGetAccountCapacityQuery,
+  useGetCasesQuery,
+  UserCapacityRead,
+} from 'api'
 import { SelectFilter, TextInputFilter } from 'comps/filter'
+import { showNotification } from 'comps/notification'
 import { capacityColor } from 'features/capacity'
-import React, { useState } from 'react'
-import { mount } from 'utils'
-
-interface AnnotatedUser extends UserRead {
-  latest_issue_created_at: string
-  capacity: number
-  open_cases: number
-  open_repairs: number
-  open_bonds: number
-  open_eviction: number
-  total_cases: number
-}
-
-interface DjangoContext {
-  lawyers: AnnotatedUser[]
-  paralegals: AnnotatedUser[]
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const CONTEXT = (window as any).REACT_CONTEXT as DjangoContext
-
-const { lawyers, paralegals } = CONTEXT
+import React, { useEffect, useState } from 'react'
+import { ErrorResult, getAPIErrorMessage, mount } from 'utils'
 
 const INTERN_OPTIONS = [
   { value: 'INTERN', label: 'Intern' },
@@ -43,7 +39,7 @@ interface Filters {
   intern: string | null
 }
 
-const matchesSearch = (user: AnnotatedUser, search: string | null) => {
+const matchesSearch = (user: UserCapacityRead, search: string | null) => {
   if (!search) return true
   const query = search.toLowerCase()
   return (
@@ -52,7 +48,7 @@ const matchesSearch = (user: AnnotatedUser, search: string | null) => {
   )
 }
 
-const matchesIntern = (user: AnnotatedUser, intern: string | null) => {
+const matchesIntern = (user: UserCapacityRead, intern: string | null) => {
   if (intern === 'INTERN') return user.is_intern
   if (intern === 'VOLUNTEER') return !user.is_intern
   return true
@@ -64,20 +60,31 @@ const App = () => {
     intern: null,
   })
 
+  const result = useGetAccountCapacityQuery()
+
+  useEffect(() => {
+    if (result.error) {
+      const message = getAPIErrorMessage(result.error as ErrorResult)
+      showNotification({ type: 'error', title: 'Error loading users', message })
+    }
+  }, [result.error])
+
   const handleFilterChange = (key: string, value: string | null) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
   }
 
-  const paralegalResults = paralegals.filter(
+  const lawyers = result.data?.lawyers ?? []
+  const paralegals = (result.data?.paralegals ?? []).filter(
     (user) =>
       matchesSearch(user, filters.search) && matchesIntern(user, filters.intern)
   )
 
   return (
     <Container size="xl">
+      <LawyerAsParalegalAlert />
       <Title order={1}>Lawyers</Title>
       <Text c="dimmed">All users who are lawyers</Text>
-      <CapacityTable accounts={lawyers} />
+      <CapacityTable accounts={lawyers} result={result} />
 
       <Title order={1} mt="xl">
         Paralegals
@@ -103,16 +110,105 @@ const App = () => {
           />
         </Grid.Col>
       </Grid>
-      <CapacityTable accounts={paralegalResults} />
+      <CapacityTable accounts={paralegals} result={result} />
     </Container>
   )
 }
 
-interface CapacityTableProps {
-  accounts: AnnotatedUser[]
+const LawyerAsParalegalAlert = () => {
+  const [hidden, setHidden] = useState(false)
+  const [showCases, toggleCases] = useToggle()
+  const result = useGetCasesQuery({
+    isOpen: 'True',
+    paralegalGroup: 'Lawyer',
+    pageSize: -1,
+  })
+
+  if (hidden || result.isLoading) return null
+
+  if (result.isError) {
+    return (
+      <Alert
+        variant="light"
+        color="red"
+        icon={<IconExclamationCircle />}
+        withCloseButton
+        onClose={() => setHidden(true)}
+        mb="xl"
+      >
+        Could not load the cases where a lawyer is the paralegal.
+      </Alert>
+    )
+  }
+
+  const cases: IssueRead[] = result.data?.results ?? []
+  const message =
+    cases.length > 1
+      ? `${cases.length} open cases have a lawyer as their paralegal.`
+      : cases.length === 1
+        ? 'One open case has a lawyer as its paralegal.'
+        : 'No open cases have a lawyer as their paralegal.'
+
+  return (
+    <Alert
+      variant="light"
+      color={cases.length > 0 ? 'orange' : 'green'}
+      icon={cases.length > 0 ? <IconAlertTriangle /> : <IconCheck />}
+      withCloseButton
+      onClose={() => setHidden(true)}
+      mb="xl"
+    >
+      <Group gap="xs">
+        <Text size="sm">{message}</Text>
+        {cases.length > 0 && (
+          <Anchor component="button" size="sm" onClick={() => toggleCases()}>
+            {showCases ? 'Hide cases' : 'View cases'}
+          </Anchor>
+        )}
+      </Group>
+      <Collapse in={showCases}>
+        {/* Transparent so the table sits in the alert's tint, not the
+            app-wide white table background. */}
+        <Table fz="sm" mt="xs" verticalSpacing={4} bg="transparent">
+          <Table.Thead bg="transparent">
+            <Table.Tr>
+              <Table.Th>File ref</Table.Th>
+              <Table.Th>Topic</Table.Th>
+              <Table.Th>Client</Table.Th>
+              <Table.Th>Paralegal</Table.Th>
+              <Table.Th>Stage</Table.Th>
+              <Table.Th>Created</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {cases.map((issue) => (
+              <Table.Tr key={issue.id}>
+                <Table.Td>
+                  {/* A new tab keeps this page open while finding a paralegal. */}
+                  <Anchor href={issue.url} target="_blank" size="sm">
+                    {issue.fileref}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td>{issue.topic_display}</Table.Td>
+                <Table.Td>{issue.client.full_name}</Table.Td>
+                <Table.Td>{issue.paralegal?.full_name}</Table.Td>
+                <Table.Td>{issue.stage_display}</Table.Td>
+                <Table.Td>{issue.created_at}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Collapse>
+    </Alert>
+  )
 }
 
-const CapacityTable = ({ accounts }: CapacityTableProps) => (
+interface CapacityTableProps {
+  accounts: UserCapacityRead[]
+  result: ReturnType<typeof useGetAccountCapacityQuery>
+}
+
+const CapacityTable = ({ accounts, result }: CapacityTableProps) => (
   <Table withColumnBorders withTableBorder verticalSpacing="xs" fz="md" mt="lg">
     <Table.Thead>
       <Table.Tr>
@@ -143,21 +239,56 @@ const CapacityTable = ({ accounts }: CapacityTableProps) => (
       </Table.Tr>
     </Table.Thead>
     <Table.Tbody>
-      {accounts.length < 1 && (
-        <Table.Tr>
-          <Table.Td colSpan={99}>
-            <Center m="sm">No users found</Center>
-          </Table.Td>
-        </Table.Tr>
-      )}
-      {accounts.map((user) => (
-        <CapacityRow key={user.id} user={user} />
-      ))}
+      <TableBody accounts={accounts} result={result} />
     </Table.Tbody>
   </Table>
 )
 
-const CapacityRow = ({ user }: { user: AnnotatedUser }) => {
+const TableBody = ({ accounts, result }: CapacityTableProps) => {
+  if (result.isError) {
+    return (
+      <MessageRow>
+        <Group justify="center" gap="xs" c="red">
+          <IconExclamationCircle />
+          <Text>Could not load users</Text>
+        </Group>
+      </MessageRow>
+    )
+  }
+  if (result.isLoading) {
+    return (
+      <MessageRow>
+        <Center>
+          <Loader />
+        </Center>
+      </MessageRow>
+    )
+  }
+  if (accounts.length < 1) {
+    return (
+      <MessageRow>
+        <Center>No users found</Center>
+      </MessageRow>
+    )
+  }
+  return (
+    <>
+      {accounts.map((user) => (
+        <CapacityRow key={user.id} user={user} />
+      ))}
+    </>
+  )
+}
+
+const MessageRow = ({ children }: { children: React.ReactNode }) => (
+  <Table.Tr>
+    <Table.Td colSpan={99} p="sm">
+      {children}
+    </Table.Td>
+  </Table.Tr>
+)
+
+const CapacityRow = ({ user }: { user: UserCapacityRead }) => {
   const color = capacityColor(user.capacity)
   return (
     <Table.Tr>

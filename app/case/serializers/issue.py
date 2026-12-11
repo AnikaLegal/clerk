@@ -1,12 +1,13 @@
-from accounts.models import User
-from core.models import Client, Issue, IssueDate, IssueNote, Person, Service, Tenancy
-from core.models.issue import CaseStage, EmploymentType, ReferrerType, IncomeRange
-from core.models.service import ServiceCategory
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import serializers
+
+from accounts.models import CaseGroups, User
+from core.models import Client, Issue, IssueDate, IssueNote, Person, Service, Tenancy
+from core.models.issue import CaseStage, EmploymentType, IncomeRange, ReferrerType
+from core.models.service import ServiceCategory
 
 from .client import ClientSerializer
 from .fields import (
@@ -193,6 +194,7 @@ class IssueSearchSerializer(serializers.ModelSerializer):
             "is_open",
             "lawyer",
             "paralegal",
+            "paralegal_group",
             "client",
             "person",
             "search",
@@ -200,6 +202,11 @@ class IssueSearchSerializer(serializers.ModelSerializer):
         extra_kwargs = {f: {"required": False} for f in fields}
 
     client = serializers.UUIDField(required=False)
+    paralegal_group = serializers.ChoiceField(
+        choices=CaseGroups.choices,
+        required=False,
+        source="paralegal__groups__name",
+    )
     person = serializers.PrimaryKeyRelatedField(
         queryset=Person.objects.all(), required=False
     )

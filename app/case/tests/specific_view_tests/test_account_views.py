@@ -1,11 +1,13 @@
 from unittest.mock import patch
 
 import pytest
-from accounts.models import User
-from core.factories import UserFactory
-from microsoft.service import MicrosoftUserPermissions
 from rest_framework.reverse import reverse
 from rest_framework.test import APIClient
+
+from accounts.models import User
+from core.factories import IssueFactory, UserFactory
+from core.models.issue import CaseTopic
+from microsoft.service import MicrosoftUserPermissions
 
 
 @pytest.mark.django_db
@@ -470,4 +472,74 @@ def test_account_create_page_permissions(user_name, expected_status, request):
     client = APIClient()
     client.force_login(request.getfixturevalue(user_name))
     response = client.get(reverse("account-create"))
+    assert response.status_code == expected_status
+
+
+@pytest.mark.django_db
+def test_account_api_capacity__lists_lawyers_only_under_lawyers(
+    coordinator_user_client,
+    coordinator_user,
+    paralegal_group,
+    lawyer_group,
+    coordinator_group,
+):
+    paralegal = UserFactory()
+    paralegal.groups.set([paralegal_group])
+    lawyer_paralegal = UserFactory()
+    lawyer_paralegal.groups.set([lawyer_group, paralegal_group])
+    lawyer_coordinator = UserFactory()
+    lawyer_coordinator.groups.set([lawyer_group, coordinator_group])
+
+    response = coordinator_user_client.get(reverse("account-api-capacity"))
+
+    assert response.status_code == 200, response.json()
+    data = response.json()
+    assert {u["id"] for u in data["lawyers"]} == {
+        lawyer_paralegal.id,
+        lawyer_coordinator.id,
+    }
+    assert {u["id"] for u in data["paralegals"]} == {
+        paralegal.id,
+        coordinator_user.id,
+    }
+
+
+@pytest.mark.django_db
+def test_account_api_capacity__counts_cases(coordinator_user_client, paralegal_group):
+    paralegal = UserFactory(case_capacity=4)
+    paralegal.groups.set([paralegal_group])
+    IssueFactory(paralegal=paralegal, is_open=True, topic=CaseTopic.REPAIRS)
+    IssueFactory(paralegal=paralegal, is_open=True, topic=CaseTopic.EVICTION_ARREARS)
+    IssueFactory(paralegal=paralegal, is_open=False, topic=CaseTopic.BONDS)
+
+    response = coordinator_user_client.get(reverse("account-api-capacity"))
+
+    assert response.status_code == 200, response.json()
+    data = next(u for u in response.json()["paralegals"] if u["id"] == paralegal.id)
+    assert data["total_cases"] == 3
+    assert data["open_cases"] == 2
+    assert data["open_repairs"] == 1
+    assert data["open_bonds"] == 0
+    assert data["open_eviction"] == 1
+    assert data["capacity"] == 50
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "user_client_name, expected_status",
+    [
+        ("user_client", 403),
+        ("paralegal_user_client", 403),
+        ("lawyer_user_client", 403),
+        ("coordinator_user_client", 200),
+        ("admin_user_client", 200),
+    ],
+)
+def test_account_api_capacity_permissions(
+    user_client_name: str,
+    expected_status: int,
+    request,
+):
+    client = request.getfixturevalue(user_client_name)
+    response = client.get(reverse("account-api-capacity"))
     assert response.status_code == expected_status

@@ -1,0 +1,29 @@
+allOf:
+  - $ref: ./User.yaml
+  - type: object
+    properties:
+      latest_issue_created_at:
+        description: Creation date of the user's latest case, as dd/mm/yy.
+        type: string
+        nullable: true
+      total_cases:
+        type: integer
+      open_cases:
+        type: integer
+      open_repairs:
+        type: integer
+      open_bonds:
+        type: integer
+      open_eviction:
+        type: integer
+      capacity:
+        description: Open cases as a percentage of case capacity, or -1 if the user has no case capacity.
+        type: integer
+    required:
+      - latest_issue_created_at
+      - total_cases
+      - open_cases
+      - open_repairs
+      - open_bonds
+      - open_eviction
+      - capacity
