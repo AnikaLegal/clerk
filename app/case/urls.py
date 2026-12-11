@@ -1,8 +1,10 @@
 from django.urls import include, path, re_path
+from django.views.generic.base import RedirectView
 from rest_framework.routers import DefaultRouter
 
 from .views import (
     accounts,
+    capacity,
     case,
     case_email,
     client,
@@ -11,7 +13,6 @@ from .views import (
     email_templates,
     note,
     notification_templates,
-    paralegal,
     person,
     root,
     submission,
@@ -137,8 +138,13 @@ urlpatterns = [
         accounts.account_detail_page_view,
         name="account-detail",
     ),
-    # Paralegals
-    path("paralegals/", paralegal.paralegal_list_page_view, name="paralegal-list"),
+    # Capacity
+    path("capacity/", capacity.capacity_page_view, name="capacity"),
+    # Keeps bookmarks to the page's old address working.
+    path(
+        "paralegals/",
+        RedirectView.as_view(pattern_name="capacity", permanent=True),
+    ),
     # Templates
     path("templates/", templates_list.template_list_page_view, name="template-list"),
     # Email templates
