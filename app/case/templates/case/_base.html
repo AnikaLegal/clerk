@@ -39,7 +39,7 @@
               <a href="{% url 'person-list' %}" class="item">Parties</a>
             {% endif %}
             {% if request.user.is_coordinator_or_better %}
-              <a href="{% url 'paralegal-list' %}" class="item">Paralegals</a>
+              <a href="{% url 'capacity' %}" class="item">Capacity</a>
               <a href="{% url 'account-list' %}" class="item">Accounts</a>
             {% endif %}
             {% if request.user.is_admin_or_better %}

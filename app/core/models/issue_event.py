@@ -154,7 +154,7 @@ class IssueEvent(TimestampedModel):
             if self.prev_is_open:
                 texts.append("Case closed.")
             else:
-                texts.append("Case re-opened.")
+                texts.append("Case reopened.")
 
         text = " ".join(texts)
         return text if text else "Error: Unknown event."

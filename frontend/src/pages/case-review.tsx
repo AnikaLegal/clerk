@@ -1,8 +1,18 @@
-import { Alert, Button, Container, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Anchor,
+  Collapse,
+  Container,
+  Group,
+  Text,
+  Title,
+} from '@mantine/core'
 import { useToggle } from '@mantine/hooks'
+import { IconAlertTriangle, IconCheck } from '@tabler/icons-react'
 import { Issue } from 'api'
 import { CaseListTable } from 'comps/case-table'
 import { UserSelect } from 'comps/user-select'
+import { CaseTable } from 'features/case'
 import React, { useState } from 'react'
 import { mount } from 'utils'
 
@@ -54,70 +64,59 @@ const App = () => {
   )
 }
 
-const CHECKS_MISSING_TABLE_FIELDS = [
-  'fileref',
-  'topic',
-  'client',
-  'paralegal',
-  'stage',
-  'is_conflict_check',
-  'is_eligibility_check',
-]
-
 interface MissingChecksAlertProps {
   issues: Issue[]
 }
 
 const MissingChecksAlert = ({ issues }: MissingChecksAlertProps) => {
-  const [hideAlert, setHideAlert] = useState(false)
-  const [showMissing, toggleMissing] = useToggle()
+  const [hidden, setHidden] = useState(false)
+  const [showCases, toggleCases] = useToggle()
 
-  const issuesWithMissingChecks = issues
+  if (hidden) return null
+
+  const cases = issues
     .filter((i) => i.stage !== 'UNSTARTED')
     .filter((i) => i.paralegal)
     .filter((i) => !(i.is_conflict_check && i.is_eligibility_check))
-  const hasMissingChecks = issuesWithMissingChecks.length > 0
-
-  if (hideAlert) return null
+  const message =
+    cases.length > 1
+      ? `${cases.length} active cases are missing a conflict or eligibility check.`
+      : cases.length === 1
+        ? 'One active case is missing a conflict or eligibility check.'
+        : 'No active cases are missing a conflict or eligibility check.'
 
   return (
     <Alert
-      autoContrast
+      variant="light"
+      color={cases.length > 0 ? 'orange' : 'green'}
+      icon={cases.length > 0 ? <IconAlertTriangle /> : <IconCheck />}
       withCloseButton
-      variant="filled"
-      color={hasMissingChecks ? 'red' : 'green'}
-      p="lg"
-      onClose={() => setHideAlert(true)}
+      onClose={() => setHidden(true)}
     >
-      <Title order={2}>
-        Checks Missing
-        <Text>
-          {issuesWithMissingChecks.length > 1
-            ? `${issuesWithMissingChecks.length} active cases are`
-            : issuesWithMissingChecks.length == 1
-              ? 'One active case is'
-              : 'No active cases are'}{' '}
-          missing a conflict or eligibility check.
-        </Text>
-      </Title>
-      {hasMissingChecks && (
-        <>
-          <Button
-            variant="filled"
-            color="red.8"
-            onClick={() => toggleMissing()}
-            mt="md"
-          >
-            {showMissing ? 'Hide' : 'View'}
-          </Button>
-          {showMissing && (
-            <CaseListTable
-              issues={issuesWithMissingChecks}
-              fields={CHECKS_MISSING_TABLE_FIELDS}
-            />
-          )}
-        </>
-      )}
+      <Group gap="xs">
+        <Text size="sm">{message}</Text>
+        {cases.length > 0 && (
+          <Anchor component="button" size="sm" onClick={() => toggleCases()}>
+            {showCases ? 'Hide cases' : 'View cases'}
+          </Anchor>
+        )}
+      </Group>
+      <Collapse in={showCases}>
+        <CaseTable
+          issues={cases}
+          columns={[
+            'fileref',
+            'topic',
+            'client',
+            'paralegal',
+            'stage',
+            'is_conflict_check',
+            'is_eligibility_check',
+          ]}
+          compact
+          mt="xs"
+        />
+      </Collapse>
     </Alert>
   )
 }

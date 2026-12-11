@@ -67,7 +67,7 @@ export const CloseForm: React.FC<CaseDetailFormProps> = ({
       .then(() => {
         setSubmitting(false)
         setSuccess(true)
-        enqueueSnackbar('Case close success', { variant: 'success' })
+        enqueueSnackbar('Case closed', { variant: 'success' })
       })
       .catch((err) => {
         enqueueSnackbar(getAPIErrorMessage(err, 'Case close failed'), {
@@ -82,7 +82,7 @@ export const CloseForm: React.FC<CaseDetailFormProps> = ({
   }
   return (
     <Segment>
-      <Header>Close the case.</Header>
+      <Header>Close the case</Header>
       <p>
         Please make sure you correctly set all of the fields in this form. This
         data is crucial for our reporting and decision making.

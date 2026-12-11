@@ -586,7 +586,7 @@ const CASE_FORM_OPTIONS: CaseFormOption[] = [
   {
     id: 'reopen',
     icon: 'check',
-    text: 'Re-open the case',
+    text: 'Reopen the case',
     when: (perms, issue) => perms.is_coordinator_or_better && !issue.is_open,
   },
   {

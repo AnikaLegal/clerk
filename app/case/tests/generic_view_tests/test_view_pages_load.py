@@ -7,10 +7,11 @@ from dataclasses import dataclass
 from typing import Optional
 
 import pytest
-from core import factories
 from django.urls import reverse
 from factory.django import DjangoModelFactory
 from rest_framework.test import APIClient
+
+from core import factories
 
 
 # Override the global fixture to use the regular Django test client instead of
@@ -52,7 +53,7 @@ PAGE_TEST_CASE = [
     PageTestCase(name="account-create", factory=None, is_detail=False),
     PageTestCase(name="account-detail", factory=factories.UserFactory, is_detail=True),
     PageTestCase(name="enquiry-list", factory=None, is_detail=False),
-    PageTestCase(name="paralegal-list", factory=factories.UserFactory, is_detail=False),
+    PageTestCase(name="capacity", factory=factories.UserFactory, is_detail=False),
     PageTestCase(name="template-list", factory=None, is_detail=False),
     PageTestCase(
         name="template-email-list",
@@ -160,3 +161,9 @@ def test_case_thread_view_page_status_code(superuser_client):
     response = superuser_client.get(url)
     msg = f"URL name case-email-thread failed, expecting status 200 got {response.status_code}"
     assert response.status_code == 200, msg
+
+
+def test_paralegals_address_redirects_to_capacity(client):
+    response = client.get("/clerk/paralegals/")
+    assert response.status_code == 301
+    assert response["Location"] == reverse("capacity")

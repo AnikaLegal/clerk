@@ -7,5 +7,5 @@ from .auth import coordinator_or_better_required
 
 @api_view(["GET"])
 @coordinator_or_better_required
-def paralegal_list_page_view(request):
-    return render_react_page(request, "Paralegals", "paralegal-list", {})
+def capacity_page_view(request):
+    return render_react_page(request, "Capacity", "capacity", {})
