@@ -20,7 +20,7 @@ dependencies = [
     "django-override-storage",
     "django-q2",
     "django-storages",
-    "django",
+    "django>=5.2.20,<5.3",
     "djangorestframework",
     "faker",
     "flake8",
@@ -45,7 +45,7 @@ dependencies = [
     "twilio",
     "tzdata",
     "wagtail-localize==1.13.1",
-    "wagtail==7.4.1",
+    "wagtail==7.4.5",
     "whitenoise",
     "django-vite>=3.1.0",
     "django-auditlog>=3.2.1",
@@ -71,13 +71,6 @@ dev = [
     "setuptools",
     "watchdog[watchmedo]>=5.0.2",
 ]
-
-[tool.uv]
-# Our dependency on drf-openapi-tester limits django to version >=3 & <=4 but we
-# can safely use a later django version. We should find a replacement for
-# drf-openapi-tester anyway as it has been archived and is no longer being
-# updated which is likely why its dependencies haven't been updated.
-override-dependencies = ["django>=5"]
 
 [tool.ruff]
 # Clerk's apps sit beside this file, so their imports sort as first-party
