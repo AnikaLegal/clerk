@@ -7,6 +7,9 @@ import {
   Grid,
   Group,
   Loader,
+  MantineSpacing,
+  Paper,
+  SimpleGrid,
   Table,
   Text,
   Title,
@@ -25,7 +28,11 @@ import {
 } from 'api'
 import { SelectFilter, TextInputFilter } from 'comps/filter'
 import { showNotification } from 'comps/notification'
-import { capacityColor } from 'features/capacity'
+import {
+  CapacityColor,
+  capacityColor,
+  sectionCapacity,
+} from 'features/capacity'
 import { CaseTable } from 'features/case'
 import React, { useEffect, useState } from 'react'
 import { ErrorResult, getAPIErrorMessage, mount } from 'utils'
@@ -83,14 +90,19 @@ const App = () => {
   return (
     <Container size="xl">
       <LawyerAsParalegalAlert />
-      <Title order={1}>Lawyers</Title>
-      <Text c="dimmed">All users who are lawyers</Text>
+      <SectionHeader
+        title="Lawyers"
+        description="All users who are lawyers"
+        users={result.data?.lawyers}
+      />
       <CapacityTable accounts={lawyers} result={result} />
 
-      <Title order={1} mt="xl">
-        Paralegals
-      </Title>
-      <Text c="dimmed">All users who are paralegals or coordinators</Text>
+      <SectionHeader
+        title="Paralegals"
+        description="All users who are paralegals or coordinators"
+        users={result.data?.paralegals}
+        mt="xl"
+      />
       <Grid mt="md">
         <Grid.Col span={6}>
           <TextInputFilter
@@ -115,6 +127,62 @@ const App = () => {
     </Container>
   )
 }
+
+interface SectionHeaderProps {
+  title: string
+  description: string
+  // Every user in the section, before the page's filters.
+  users?: UserCapacityRead[]
+  mt?: MantineSpacing
+}
+
+const SectionHeader = ({
+  title,
+  description,
+  users,
+  mt,
+}: SectionHeaderProps) => (
+  <div>
+    <Title order={1} mt={mt}>
+      {title}
+    </Title>
+    <Text c="dimmed">{description}</Text>
+    {users && <SectionCapacityTiles users={users} />}
+  </div>
+)
+
+const SectionCapacityTiles = ({ users }: { users: UserCapacityRead[] }) => {
+  const { openCases, caseCapacity, capacity, spare } = sectionCapacity(users)
+  if (capacity < 0) {
+    return <Text mt="md">No one has a case capacity set</Text>
+  }
+  const color = capacityColor(capacity)
+  return (
+    <SimpleGrid cols={4} spacing="sm" mt="md">
+      <StatTile label="Capacity" value={caseCapacity} />
+      <StatTile label="Open cases" value={openCases} />
+      <StatTile label="Spare" value={spare} />
+      <StatTile label="Full" value={`${capacity}%`} color={color} />
+    </SimpleGrid>
+  )
+}
+
+interface StatTileProps {
+  label: string
+  value: React.ReactNode
+  color?: CapacityColor | null
+}
+
+const StatTile = ({ label, value, color }: StatTileProps) => (
+  <Paper p="sm" radius="md" bg={color ? `${color}.1` : 'gray.1'}>
+    <Text size="sm" c={color ? `${color}.9` : 'dimmed'}>
+      {label}
+    </Text>
+    <Text fz="xl" fw={700} c={color ? `${color}.9` : undefined}>
+      {value}
+    </Text>
+  </Paper>
+)
 
 const LawyerAsParalegalAlert = () => {
   const [hidden, setHidden] = useState(false)
