@@ -2,7 +2,8 @@
 
 {% block branding_login %}Sign in to the Anika Blog{% endblock %}
 
-{% block login_form %}
+{# Outside Wagtail's own login form, which posts to its password login. #}
+{% block above_login %}
     <style>
     #google {
         background-color: #dd4b39;
@@ -12,12 +13,16 @@
         background-color: #e0321c;
     }
     </style>
-    <a href="{% url 'social:begin' 'google-oauth2' %}?next=/cms/admin/">
-        <div id="google" class="button button-longrunning" onclick="">
+    <form method="post" action="{% url 'social:begin' 'google-oauth2' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="/cms/admin/">
+        <button type="submit" id="google" class="button button-longrunning">
             Sign in with Google
-        </div>
-    </a>
+        </button>
+    </form>
 {% endblock %}
+
+{% block login_form %}{% endblock %}
 
 {# Google is the only way to sign in, so drop the password form's button. #}
 {% block submit_buttons %}{% endblock %}
