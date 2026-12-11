@@ -45,10 +45,10 @@ export const ReopenForm: React.FC<CaseDetailFormProps> = ({
       .then(() => {
         setSubmitting(false)
         setSuccess(true)
-        enqueueSnackbar('Case re-open success', { variant: 'success' })
+        enqueueSnackbar('Case reopened', { variant: 'success' })
       })
       .catch((err) => {
-        enqueueSnackbar(getAPIErrorMessage(err, 'Case re-open failed'), {
+        enqueueSnackbar(getAPIErrorMessage(err, 'Case reopen failed'), {
           variant: 'error',
         })
         const requestErrors = getAPIFormErrors(err)
@@ -60,7 +60,7 @@ export const ReopenForm: React.FC<CaseDetailFormProps> = ({
   }
   return (
     <Segment>
-      <Header>Re-open the case.</Header>
+      <Header>Reopen the case</Header>
       <Formik
         initialValues={{
           is_open: true,
@@ -106,12 +106,12 @@ export const ReopenForm: React.FC<CaseDetailFormProps> = ({
               positive
               type="submit"
             >
-              Re-open case.
+              Reopen case
             </Button>
             <Button disabled={isSubmitting} onClick={onCancel}>
               Close
             </Button>
-            <Message success>Case re-opened</Message>
+            <Message success>Case reopened</Message>
           </Form>
         )}
       </Formik>
