@@ -26,6 +26,7 @@ import {
 import { SelectFilter, TextInputFilter } from 'comps/filter'
 import { showNotification } from 'comps/notification'
 import { capacityColor } from 'features/capacity'
+import { CaseTable } from 'features/case'
 import React, { useEffect, useState } from 'react'
 import { ErrorResult, getAPIErrorMessage, mount } from 'utils'
 
@@ -167,37 +168,19 @@ const LawyerAsParalegalAlert = () => {
         )}
       </Group>
       <Collapse in={showCases}>
-        {/* Transparent so the table sits in the alert's tint, not the
-            app-wide white table background. */}
-        <Table fz="sm" mt="xs" verticalSpacing={4} bg="transparent">
-          <Table.Thead bg="transparent">
-            <Table.Tr>
-              <Table.Th>File ref</Table.Th>
-              <Table.Th>Topic</Table.Th>
-              <Table.Th>Client</Table.Th>
-              <Table.Th>Paralegal</Table.Th>
-              <Table.Th>Stage</Table.Th>
-              <Table.Th>Created</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {cases.map((issue) => (
-              <Table.Tr key={issue.id}>
-                <Table.Td>
-                  {/* A new tab keeps this page open while finding a paralegal. */}
-                  <Anchor href={issue.url} target="_blank" size="sm">
-                    {issue.fileref}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>{issue.topic_display}</Table.Td>
-                <Table.Td>{issue.client.full_name}</Table.Td>
-                <Table.Td>{issue.paralegal?.full_name}</Table.Td>
-                <Table.Td>{issue.stage_display}</Table.Td>
-                <Table.Td>{issue.created_at}</Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+        <CaseTable
+          issues={cases}
+          columns={[
+            'fileref',
+            'topic',
+            'client',
+            'paralegal',
+            'stage',
+            'created_at',
+          ]}
+          compact
+          mt="xs"
+        />
       </Collapse>
     </Alert>
   )

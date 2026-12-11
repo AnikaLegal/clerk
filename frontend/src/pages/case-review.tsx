@@ -4,15 +4,15 @@ import {
   Collapse,
   Container,
   Group,
-  Table,
   Text,
   Title,
 } from '@mantine/core'
 import { useToggle } from '@mantine/hooks'
-import { IconAlertTriangle, IconCheck, IconX } from '@tabler/icons-react'
+import { IconAlertTriangle, IconCheck } from '@tabler/icons-react'
 import { Issue } from 'api'
 import { CaseListTable } from 'comps/case-table'
 import { UserSelect } from 'comps/user-select'
+import { CaseTable } from 'features/case'
 import React, { useState } from 'react'
 import { mount } from 'utils'
 
@@ -102,53 +102,23 @@ const MissingChecksAlert = ({ issues }: MissingChecksAlertProps) => {
         )}
       </Group>
       <Collapse in={showCases}>
-        {/* Transparent so the table sits in the alert's tint, not the
-            app-wide white table background. */}
-        <Table fz="sm" mt="xs" verticalSpacing={4} bg="transparent">
-          <Table.Thead bg="transparent">
-            <Table.Tr>
-              <Table.Th>File ref</Table.Th>
-              <Table.Th>Topic</Table.Th>
-              <Table.Th>Client</Table.Th>
-              <Table.Th>Paralegal</Table.Th>
-              <Table.Th>Stage</Table.Th>
-              <Table.Th>Conflict check</Table.Th>
-              <Table.Th>Eligibility check</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {cases.map((issue) => (
-              <Table.Tr key={issue.id}>
-                <Table.Td>
-                  {/* A new tab keeps the review queue open. */}
-                  <Anchor href={issue.url} target="_blank" size="sm">
-                    {issue.fileref}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>{issue.topic_display}</Table.Td>
-                <Table.Td>{issue.client.full_name}</Table.Td>
-                <Table.Td>{issue.paralegal?.full_name}</Table.Td>
-                <Table.Td>{issue.stage_display}</Table.Td>
-                <Table.Td>
-                  <CheckIcon done={issue.is_conflict_check} />
-                </Table.Td>
-                <Table.Td>
-                  <CheckIcon done={issue.is_eligibility_check} />
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+        <CaseTable
+          issues={cases}
+          columns={[
+            'fileref',
+            'topic',
+            'client',
+            'paralegal',
+            'stage',
+            'is_conflict_check',
+            'is_eligibility_check',
+          ]}
+          compact
+          mt="xs"
+        />
       </Collapse>
     </Alert>
   )
 }
-
-const CheckIcon = ({ done }: { done: boolean | null }) =>
-  done ? (
-    <IconCheck size={16} color="var(--mantine-color-green-7)" />
-  ) : (
-    <IconX size={16} color="var(--mantine-color-orange-7)" />
-  )
 
 mount(App)
