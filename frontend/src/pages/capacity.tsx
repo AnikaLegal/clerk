@@ -31,6 +31,7 @@ import { showNotification } from 'comps/notification'
 import {
   CapacityStyle,
   capacityStyle,
+  overCapacityStyle,
   sectionCapacity,
 } from 'features/capacity'
 import { CaseTable } from 'features/case'
@@ -152,14 +153,20 @@ const SectionHeader = ({
 )
 
 const SectionCapacityTiles = ({ users }: { users: UserCapacityRead[] }) => {
-  const { openCases, caseCapacity, capacity, spare } = sectionCapacity(users)
+  const { openCases, caseCapacity, capacity, spare, overCapacity } =
+    sectionCapacity(users)
   if (capacity < 0) {
     return <Text mt="md">No one has a case capacity set</Text>
   }
   return (
-    <SimpleGrid cols={4} spacing="sm" mt="md">
+    <SimpleGrid cols={5} spacing="sm" mt="md">
       <StatTile label="Capacity" value={caseCapacity} />
       <StatTile label="Open cases" value={openCases} />
+      <StatTile
+        label="Over capacity"
+        value={overCapacity}
+        highlight={overCapacity > 0 ? overCapacityStyle : null}
+      />
       <StatTile label="Spare" value={spare} />
       <StatTile
         label="Full"

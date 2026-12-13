@@ -12,6 +12,7 @@ describe('sectionCapacity', () => {
       caseCapacity: 10,
       capacity: 80,
       spare: 2,
+      overCapacity: 0,
     })
   })
 
@@ -25,6 +26,7 @@ describe('sectionCapacity', () => {
       caseCapacity: 4,
       capacity: 50,
       spare: 2,
+      overCapacity: 0,
     })
   })
 
@@ -34,6 +36,16 @@ describe('sectionCapacity', () => {
       { open_cases: 1, case_capacity: 4 },
     ]
     expect(sectionCapacity(users).spare).toBe(3)
+  })
+
+  it('counts users over their capacity, not those at it', () => {
+    const users = [
+      { open_cases: 6, case_capacity: 3 },
+      { open_cases: 4, case_capacity: 3 },
+      { open_cases: 3, case_capacity: 3 },
+      { open_cases: 5, case_capacity: 0 },
+    ]
+    expect(sectionCapacity(users).overCapacity).toBe(2)
   })
 
   it('rounds the percentage down', () => {
@@ -48,6 +60,7 @@ describe('sectionCapacity', () => {
       caseCapacity: 0,
       capacity: -1,
       spare: 0,
+      overCapacity: 0,
     })
   })
 

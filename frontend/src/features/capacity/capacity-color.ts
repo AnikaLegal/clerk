@@ -18,13 +18,15 @@ export interface CapacityStyle {
 
 // Being at capacity is expected; being over it may mean moving a case, so
 // it gets a deeper shade and bold text.
+export const overCapacityStyle: CapacityStyle = {
+  bg: 'red.2',
+  c: 'red.9',
+  fw: 700,
+}
+
 export const capacityStyle = (capacity: number): CapacityStyle | null => {
+  if (capacity > 100) return overCapacityStyle
   const color = capacityColor(capacity)
   if (!color) return null
-  const overCapacity = capacity > 100
-  return {
-    bg: `${color}.${overCapacity ? 2 : 1}`,
-    c: `${color}.9`,
-    fw: overCapacity ? 700 : undefined,
-  }
+  return { bg: `${color}.1`, c: `${color}.9`, fw: undefined }
 }

@@ -10,6 +10,8 @@ export interface SectionCapacity {
   // Someone over capacity counts as no room, rather than taking room from
   // the others.
   spare: number
+  // People with more open cases than their capacity.
+  overCapacity: number
 }
 
 // Users with no case capacity are left out, open cases included, so the
@@ -29,5 +31,8 @@ export const sectionCapacity = (
     (sum, user) => sum + Math.max(user.case_capacity - user.open_cases, 0),
     0
   )
-  return { openCases, caseCapacity, capacity, spare }
+  const overCapacity = counted.filter(
+    (user) => user.open_cases > user.case_capacity
+  ).length
+  return { openCases, caseCapacity, capacity, spare, overCapacity }
 }
