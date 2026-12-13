@@ -29,8 +29,9 @@ import {
 import { SelectFilter, TextInputFilter } from 'comps/filter'
 import { showNotification } from 'comps/notification'
 import {
-  CapacityColor,
-  capacityColor,
+  CapacityStyle,
+  capacityStyle,
+  overCapacityStyle,
   sectionCapacity,
 } from 'features/capacity'
 import { CaseTable } from 'features/case'
@@ -152,17 +153,26 @@ const SectionHeader = ({
 )
 
 const SectionCapacityTiles = ({ users }: { users: UserCapacityRead[] }) => {
-  const { openCases, caseCapacity, capacity, spare } = sectionCapacity(users)
+  const { openCases, caseCapacity, capacity, spare, overCapacity } =
+    sectionCapacity(users)
   if (capacity < 0) {
     return <Text mt="md">No one has a case capacity set</Text>
   }
-  const color = capacityColor(capacity)
   return (
-    <SimpleGrid cols={4} spacing="sm" mt="md">
+    <SimpleGrid cols={5} spacing="sm" mt="md">
       <StatTile label="Capacity" value={caseCapacity} />
       <StatTile label="Open cases" value={openCases} />
+      <StatTile
+        label="Over capacity"
+        value={overCapacity}
+        highlight={overCapacity > 0 ? overCapacityStyle : null}
+      />
       <StatTile label="Spare" value={spare} />
-      <StatTile label="Full" value={`${capacity}%`} color={color} />
+      <StatTile
+        label="Full"
+        value={`${capacity}%`}
+        highlight={capacityStyle(capacity)}
+      />
     </SimpleGrid>
   )
 }
@@ -170,15 +180,15 @@ const SectionCapacityTiles = ({ users }: { users: UserCapacityRead[] }) => {
 interface StatTileProps {
   label: string
   value: React.ReactNode
-  color?: CapacityColor | null
+  highlight?: CapacityStyle | null
 }
 
-const StatTile = ({ label, value, color }: StatTileProps) => (
-  <Paper p="sm" radius="md" bg={color ? `${color}.1` : 'gray.1'}>
-    <Text size="sm" c={color ? `${color}.9` : 'dimmed'}>
+const StatTile = ({ label, value, highlight }: StatTileProps) => (
+  <Paper p="sm" radius="md" bg={highlight?.bg ?? 'gray.1'}>
+    <Text size="sm" c={highlight?.c ?? 'dimmed'}>
       {label}
     </Text>
-    <Text fz="xl" fw={700} c={color ? `${color}.9` : undefined}>
+    <Text fz="xl" fw={700} c={highlight?.c}>
       {value}
     </Text>
   </Paper>
@@ -340,7 +350,7 @@ const MessageRow = ({ children }: { children: React.ReactNode }) => (
 )
 
 const CapacityRow = ({ user }: { user: UserCapacityRead }) => {
-  const color = capacityColor(user.capacity)
+  const style = capacityStyle(user.capacity)
   return (
     <Table.Tr>
       <Table.Td>
@@ -350,11 +360,7 @@ const CapacityRow = ({ user }: { user: UserCapacityRead }) => {
         </Anchor>
       </Table.Td>
       <Table.Td ta="center">{user.latest_issue_created_at}</Table.Td>
-      <Table.Td
-        ta="center"
-        bg={color ? `${color}.1` : undefined}
-        c={color ? `${color}.9` : undefined}
-      >
+      <Table.Td ta="center" bg={style?.bg} c={style?.c} fw={style?.fw}>
         {user.capacity < 0 ? 'No capacity' : user.capacity}
       </Table.Td>
       <Table.Td ta="center">{user.open_cases}</Table.Td>
