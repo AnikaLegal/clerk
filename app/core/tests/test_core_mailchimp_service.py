@@ -1,12 +1,13 @@
 from unittest import mock
 
 import pytest
-from core.models import CaseTopic, Submission
-from core.services.mailchimp import find_submissions, remind_incomplete
 from django.conf import settings
 from django.utils import timezone
 from mailchimp3.helpers import check_email
 from mailchimp3.mailchimpclient import MailChimpError
+
+from core.models import CaseTopic, Submission
+from core.services.mailchimp import find_submissions, remind_incomplete
 
 # Sample dates for testing
 THREE_WEEKS_AGO = timezone.now() - timezone.timedelta(days=21)
@@ -162,11 +163,11 @@ def test_remind_incomplete_same_email(mock_api):
     mock_mailchimp.lists.members.create.side_effect = check
     remind_incomplete()
 
-    # Check the results
+    # Check the results. The submissions come back unordered, so either one
+    # may be the one that gets the email.
     sub_a.refresh_from_db()
     sub_b.refresh_from_db()
-    assert sub_a.is_reminder_sent == True
-    assert sub_b.is_reminder_sent == False
+    assert {sub_a.is_reminder_sent, sub_b.is_reminder_sent} == {True, False}
 
 
 @mock.patch("core.services.mailchimp.MailChimp")
