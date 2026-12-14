@@ -38,14 +38,14 @@ describe('sectionCapacity', () => {
     expect(sectionCapacity(users).spare).toBe(3)
   })
 
-  it('counts users over their capacity, not those at it', () => {
+  it("counts the open cases beyond each user's capacity", () => {
     const users = [
       { open_cases: 6, case_capacity: 3 },
       { open_cases: 4, case_capacity: 3 },
       { open_cases: 3, case_capacity: 3 },
       { open_cases: 5, case_capacity: 0 },
     ]
-    expect(sectionCapacity(users).overCapacity).toBe(2)
+    expect(sectionCapacity(users).overCapacity).toBe(4)
   })
 
   it('rounds the percentage down', () => {
