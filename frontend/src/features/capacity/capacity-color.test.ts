@@ -26,27 +26,15 @@ describe('capacityColor', () => {
 
 describe('capacityStyle', () => {
   it('styles a user at exactly their capacity light red', () => {
-    expect(capacityStyle(100)).toEqual({
-      bg: 'red.1',
-      c: 'red.9',
-      fw: undefined,
-    })
+    expect(capacityStyle(100)).toEqual({ bg: 'red.1', c: 'red.9' })
   })
 
-  it('marks a user over their capacity with a deeper red and bold', () => {
-    expect(capacityStyle(101)).toEqual({
-      bg: 'red.2',
-      c: 'red.9',
-      fw: 700,
-    })
+  it('marks a user over their capacity with a deeper red', () => {
+    expect(capacityStyle(101)).toEqual({ bg: 'red.2', c: 'red.9' })
   })
 
   it('uses the light shade of the other bands', () => {
-    expect(capacityStyle(80)).toEqual({
-      bg: 'orange.1',
-      c: 'orange.9',
-      fw: undefined,
-    })
+    expect(capacityStyle(80)).toEqual({ bg: 'orange.1', c: 'orange.9' })
   })
 
   it('leaves users with no open cases unstyled', () => {
