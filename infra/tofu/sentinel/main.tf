@@ -48,8 +48,8 @@ locals {
 
   # Turning Sentinel on starts its 31-day free trial, and anything ingested
   # before then is billed at Log Analytics rates, so the onboarding and every
-  # connector wait on this. Flip it on the day the sources are connected.
-  sentinel_enabled = false
+  # connector wait on this.
+  sentinel_enabled = true
 }
 
 resource "azurerm_resource_group" "sentinel" {
