@@ -77,50 +77,46 @@ export const PersonForm: React.FC<PersonFormProps> = ({
       {...form.getInputProps('full_name')}
       key={form.key('full_name')}
       label="Full name"
-      placeholder="Jane Doe"
       size="md"
       mt="md"
-      disabled={!editable}
+      readOnly={!editable}
     />
     <TextInput
       autoComplete="off"
       {...form.getInputProps('email')}
       key={form.key('email')}
       label="Email"
-      placeholder="jane.doe@example.com"
       size="md"
       mt="md"
-      disabled={!editable}
+      readOnly={!editable}
     />
     <TextInput
       autoComplete="off"
       {...form.getInputProps('address')}
       key={form.key('address')}
       label="Address"
-      placeholder="123 Fake Street"
       size="md"
       mt="md"
-      disabled={!editable}
+      readOnly={!editable}
     />
     <TextInput
       autoComplete="off"
       {...form.getInputProps('phone_number')}
       key={form.key('phone_number')}
       label="Phone number"
-      placeholder="04123456"
       size="md"
       mt="md"
-      disabled={!editable}
+      readOnly={!editable}
     />
     <Select
       {...form.getInputProps('support_contact_preferences')}
       key={form.key('support_contact_preferences')}
-      label="Contact preferences (support workers only)"
-      placeholder="Select contact preferences"
+      label="Contact preferences"
+      description="Only applies to support workers"
       data={CONTACT_OPTIONS}
       size="md"
       mt="md"
-      disabled={!editable}
+      readOnly={!editable}
       withCheckIcon={false}
       onChange={(value) =>
         form.setFieldValue('support_contact_preferences', value ?? '')
